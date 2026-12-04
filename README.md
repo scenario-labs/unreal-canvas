@@ -44,12 +44,9 @@ install [Git](https://git-scm.com/downloads) first if you don't have it.
 
   They run on your Scenario account. Unreal Canvas makes the calls, keeps the
   sign-in in your system's credential store and asks before a run spends.
-- **Scenario cards**: *Scenario Image*, *Scenario 3D*, *Scenario Video* and
-  *Scenario Audio*, in the *Insert* menu under *Scenario* and in a graph's list
-  of nodes. Each runs any Scenario model of its kind, picked from the whole
-  catalog, in the Scenario team and project you pick in its Inspector. *Check
-  price* shows a run's cost first. On a canvas, *Picture* takes the picture of
-  another card (a reference, or the source of a 3D model); in a graph, wire it.
+- **The Scenario Project card** (*Insert ▸ Scenario Project*): pick the
+  Scenario team and project your Scenario models work in. Generation stays
+  Unreal Canvas's own: its prompt bar, its Model menu and its cards.
 - **The Scenario panel** (left rail, and a button in the top bar):
   - your Scenario library, searchable by text and kind; *Add to canvas*
     brings assets in as cards;
@@ -72,7 +69,7 @@ install [Git](https://git-scm.com/downloads) first if you don't have it.
 | `schemas/media/*.json` | How a card's input reaches Scenario: an upload, whose asset id goes in the request (`scenario-upload.json` takes the built-in one's place) |
 | `schemas/media-out/*.json` | How a result becomes a file: the job's asset, then its download (`scenario-download.json` takes the built-in one's place) |
 | `schemas/services/*.json` | One file per model |
-| `code/main.js` | The Scenario cards, built from `code-src/` (`npm run build`) |
+| `code/main.js` | The Scenario Project card, built from `code-src/` (`npm run build`) |
 | `panel/` | The Scenario panel |
 | `skills/`, `help/` | A skill and a help page the assistant can look up |
 
@@ -94,19 +91,19 @@ python3 tools/canvas.py check                   # the rules Unreal Canvas loads 
 python3 tools/canvas.py models                  # after changing schemas/services: rewrites panel/models.json
 python3 -m unittest discover -s tools/tests     # the checks and the build
 npm ci && npm run build                         # after changing code-src/: rewrites code/main.js
-node --test tools/tests/*.test.js tools/tests/*.test.mjs   # the panel's and the cards' rules
+node --test tools/tests/*.test.js tools/tests/*.test.mjs   # the panel's and the card's rules
 ```
 
-The Scenario cards are written in `code-src/` and call Scenario through
-[`@scenario-labs/sdk`](https://www.npmjs.com/package/@scenario-labs/sdk).
-`npm run build` bundles them into `code/main.js`, which is committed: Unreal
+The Scenario Project card is written in `code-src/` and reads your teams and
+projects through [`@scenario-labs/sdk`](https://www.npmjs.com/package/@scenario-labs/sdk).
+`npm run build` bundles it into `code/main.js`, which is committed: Unreal
 Canvas loads that file and installs nothing.
 
 To try a change, `python3 tools/canvas.py build --out <dir>` and copy
 `<dir>/scenario.canvas` into Unreal Canvas's drafts folder
 (`%APPDATA%\com.epicgames.unrealcanvas\extensions-dev\` on Windows). A draft
 reloads on each save; a sign-in added while the app runs needs one restart.
-A draft's cards wait for *Allow card types* on its row, once.
+A draft's card types wait for *Allow card types* on its row, once.
 `--env FILE.json` points the build at another Scenario environment
 (`{"api", "issuer", "clientId", "app", "hosts", "modelPrefix"}`); keep such
 files out of the repository. `--zip` also writes the package that *Install ▾ ▸
