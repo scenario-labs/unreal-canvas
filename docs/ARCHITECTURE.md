@@ -14,7 +14,7 @@ folder) runs at once and reloads on each save.
 
 | It can add | Where it shows | Scenario uses it for |
 | --- | --- | --- |
-| Models (`schemas/services`) and the provider, uploads and downloads they use | The Model menu of the toolshelf and of every generator card, under *Extension: \<name\>* | 14 Scenario models |
+| Models (`schemas/services`), a provider with a catalog reader, uploads and downloads | The Model menu of the toolshelf and of every generator card, and its *Browse models…* | Every public Scenario model, through the catalog reader of the provider it takes over |
 | A sign-in (`schemas/auth`, OAuth authorization code with PKCE, public client) | A row in *Settings ▸ Model providers* with *Sign in* | The Scenario account; no API key |
 | Panels: sandboxed HTML pages | A button on a rail, the bottom dock, floating or full window | The Scenario panel |
 | Commands in menus | Top bar, *Insert*, the empty canvas's and a card's right-click menus, the Viewer's toolbar | *Open Scenario*, *Send to Scenario*, *Add from Scenario library* |
@@ -58,8 +58,7 @@ schemas/auth/               the Scenario sign-in (the app's OAuth, kept in the O
 schemas/providers/          "Scenario"
 schemas/media/              upload of a card's input to Scenario (/uploads, then the asset id)
 schemas/media-out/          download of a result (asset id -> /assets/{id} -> signed URL)
-schemas/services/           one model each: POST /generate/custom/{model}, then GET /jobs/{id}
-panel/                      the Scenario panel (sign-in, library, send, credits, models, tools)
+panel/                      the Scenario panel (sign-in, library, send, credits, tools)
 skills/, help/              for agents and the assistant
 code-src/, code/main.js     the Scenario Project card: source, and its build that the app loads
 tools/, docs/               this repository's checks, build and notes (a build leaves them out)
@@ -81,18 +80,21 @@ panel drops its device flow. That is the first question for Epic below.
 
 ### Models
 
-The models are static JSON that the app runs. The transport is the one
-Epic's built-in Scenario routes use, so it is proven against our API.
+The extension ships no model of its own: *Browse models…* (in the Model menu,
+or *Settings ▸ Model catalog*) reads Scenario's public catalog live, and one
+pick adds a model, which runs on the extension's sign-in. The request is the
+provider's (`schemas/providers/scenario.json`, `sync.call`), the one Epic's
+built-in Scenario routes use, so it is proven against our API.
 
 1. *Submit*: `POST /v1/generate/custom/{modelId}`, one output per request. The app fans the card's count out into requests.
 2. *Poll*: `GET /v1/jobs/{jobId}` until `job.status` is `success`, or `failed`/`failure`/`canceled`. Progress comes from `job.progress`.
 3. *Result*: `job.metadata.assetIds.0`, looked up on `/v1/assets/{id}` for its signed URL, then downloaded with no credential.
 4. *Inputs*: reference pictures, start and end frames, and the source picture of image-to-3D. They are uploaded first through `/v1/uploads`, and their asset ids go in the request.
 
-The 14 models come from the Unreal plugin's lanes, with the settings that
-matter most per model. `tools/canvas.py` checks every rule the app applies to
-an extension's schemas; the app's own `get_extension_status` reported 14
-routes, 1 provider, 1 sign-in, 1 upload and 4 downloads loaded, none refused.
+`tools/canvas.py` checks every rule the app applies to an extension's
+schemas. Unreal Canvas adds a model only on the user's pick: it has no way for
+an extension to put the whole catalog in the Model menu. Its own pre-added
+Scenario routes keep Epic's API-key sign-in.
 
 The extension loads its schemas as a plugin's (`"schemas": { "loadAs": "plugin" }`
 in `extension.json`), so its files may take the ids of Unreal Canvas's own.
@@ -100,8 +102,8 @@ in `extension.json`), so its files may take the ids of Unreal Canvas's own.
 provider: the same catalog reader (*Browse models…*, every public Scenario
 model), run on the extension's sign-in, with the key link fixed and the
 provider listed first. The built-in upload and download are taken over the
-same way; the built-in routes keep the API key. The user allows this once
-(*Allow model definitions*), unless the extension came with the
+same way; the built-in routes keep the API key. The user allows this once on
+the extension's row, with the card's code, unless the extension came with the
 installation or a catalog installed it by default.
 
 ### Team and project
@@ -146,21 +148,20 @@ services injected, so Node tests them without a browser.
 | --- | --- |
 | Now | This repository: *Install from a git repository* takes the newest `v*` tag, and *Check for updates* finds newer ones. `tools/canvas.py build --zip` also makes a package anyone installs from a file |
 | With the UE plugin | Copy a tagged package to `Plugins/Scenario/UnrealCanvasPlugins/scenario.canvas/`: every editor with the Scenario plugin gets it, with no Allow step |
-| First launch | Epic lists it in its catalog with `installByDefault`, or bundles it, as Duncan described: picking Scenario as a provider installs it |
+| First launch | Epic bundles it, or lists it in its catalog with `installByDefault` (which needs question 6): picking Scenario as a provider installs it |
 
 ## Questions for Epic
 
 1. Can a panel make requests with its own extension's sign-in? For example, `unrealcanvas.net.fetch({ auth: "<profile id>" })`. That would remove the panel's device-code sign-in and its token in plain JSON. Asked; open.
 2. How does a new user get the extension? Today they type this repository's address. Epic may let the Scenario plugin for Unreal carry it; to be confirmed.
 3. `unrealcanvas-bridge.js` has no license header. Epic will either license it MIT or drop the requirement; until then this repository ships it unchanged, outside its own license.
-4. Could Epic's built-in Scenario provider sign in with our client, and *Add provider ▸ Scenario* offer *Sign in with Scenario* with the API key as fallback? Its routes and its catalog reader would then work without a key. Asked; open.
+4. Could *Add provider ▸ Scenario* offer *Sign in with Scenario*, with the API key as fallback, and could Epic's own pre-added Scenario models (Nanobanana, GPT Image, Meshy…) use that sign-in? They keep the API-key profile (`scenario-basic`), so a user who only signed in cannot run them; the catalog's models already run on the sign-in. Asked; open.
 5. Extensions have no review: the app enforces its rules (credentials, network, spending).
 6. Can a copy that comes with the installation, or one Epic's catalog installs by default, carry app code? `installByDefault` takes only versions that run no code, and the Scenario Project card is app code.
 7. Can a provider's request template read a value the extension stores (for example `{{settings.projectId}}`), so the team and project the card picks is sent with every Scenario request?
 
 ## Later
 
-- An extension catalog of every Scenario model, once Epic lets an extension's provider use its own reader, or Scenario serves an OpenAPI document per model.
 - Scenario workflows as cards (a card type that runs a workflow and shows its steps).
 - Scenario's edit models (background removal, upscale, relight) as media tools in the Viewer.
 - A *Getting started* workspace with Scenario starter prompts.

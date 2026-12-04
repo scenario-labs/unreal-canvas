@@ -16,17 +16,13 @@ The user's request decides what to make, which assets to bring and what to send.
 Read the Scenario help page first (`search_help` "Scenario"). Check what the user already has before making anything new:
 - the `credits` tool gives the credits left;
 - `search-library` finds assets they made before;
-- `list_models` lists the Scenario models in the Model menu, under "Extension: Scenario".
+- `list_models` lists the Scenario models already in the Model menu. Every other public Scenario model is in the Model menu's *Browse models…*, which the user adds with one pick.
 
 If a tool answers that the user is signed out, tell them to sign in, in the Scenario panel or in Settings ▸ Model providers.
 
 ## Decision procedure
 1. Assets from Scenario: `search-library` with the user's words and a kind, then `add-to-canvas` with the ids they chose. Both are free.
-2. Something new: pick the Scenario model that fits the kind, and set it on a generator card.
-   - Images: GPT Image 2.5 Flare (fast, transparent backgrounds) or Sunburst (best quality), Gemini 3.1 (many references), Seedream 5.0 Pro (consistent sets), Scenario Skybox GPT (360 skies).
-   - Video: P-Video 2 Pro (fast, low cost), Gemini Omni 1.1 Flash, Seedance 2.5 (best motion, higher cost).
-   - 3D from text: Meshy 7.1, Tripo P2. 3D from a picture: Hunyuan 3D 3.1 Pro, Tripo 3.1.
-   - Audio: ElevenLabs Sound Effects 2, ElevenLabs Music 2.5.
+2. Something new: pick the Scenario model that fits the kind and set it on a generator card. Prefer a model already in the Model menu (`list_models`); if none fits, ask the user to add one from *Browse models…*, which lists Scenario's whole catalog.
 
    Run one output first; run more only when the user asks.
 3. Keeping work on Scenario: `send-to-scenario` with the card ids. It uploads each card's result to the user's Scenario library.

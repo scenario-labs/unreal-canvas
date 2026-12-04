@@ -1,8 +1,9 @@
 # Scenario for Unreal Canvas
 
-Scenario's image, video, 3D and audio models in Unreal Canvas, the canvas Epic
-ships with Unreal Engine 5.9, signed in with your Scenario account. It needs
-Unreal Canvas 0.24.0 or later.
+Every Scenario model in Unreal Canvas, the canvas Epic ships with Unreal Engine
+5.9, signed in with your Scenario account: images, video, 3D and audio, from
+Unreal Canvas's own prompt bar, Model menu and cards. It needs Unreal Canvas
+0.24.0 or later.
 
 ## Install
 
@@ -13,9 +14,9 @@ install [Git](https://git-scm.com/downloads) first if you don't have it.
    repository*.
 2. Enter `https://github.com/scenario-labs/unreal-canvas` and install. Leave
    the tag empty to get the newest release.
-3. Press *Allow model definitions* on the Scenario row. Its models load as a
-   plugin's: they take the place of Unreal Canvas's built-in Scenario provider
-   (the row lists what that allows).
+3. Press *Allow* on the Scenario row. The row lists what it allows: Scenario's
+   models load in place of Unreal Canvas's built-in Scenario provider, and the
+   extension adds the Scenario Project card.
 4. In *Settings ▸ Model providers*, press *Restart Unreal Canvas* on
    *Scenario account*: a sign-in added while the app runs needs one restart.
 5. Press *Sign in* on *Scenario account*. Your browser opens Scenario's
@@ -27,26 +28,18 @@ install [Git](https://git-scm.com/downloads) first if you don't have it.
 
 ## What it adds
 
-- **Every Scenario model, signed in.** The extension takes the place of
-  Unreal Canvas's built-in Scenario provider: its models run on your Scenario
-  account instead of an API key, and *Settings ▸ Model catalog ▸ Browse
-  models…* lists Scenario's whole catalog, live. The built-in Scenario routes
-  keep working with an API key.
-- **Fourteen picked models, ready in the Model menu** under *Scenario*, in
-  the toolshelf and in every generator card:
-  - images, with reference pictures: GPT Image 2.5 Flare and Sunburst,
-    Gemini 3.1, Seedream 5.0 Pro, Scenario Skybox GPT;
-  - video, with start and end frames: P-Video 2 Pro, Gemini Omni 1.1 Flash,
-    Seedance 2.5;
-  - 3D: Meshy 7.1 and Tripo P2 from text, Hunyuan 3D 3.1 Pro and Tripo 3.1
-    from a picture;
-  - audio: ElevenLabs Sound Effects 2 and Music 2.5.
-
-  They run on your Scenario account. Unreal Canvas makes the calls, keeps the
-  sign-in in your system's credential store and asks before a run spends.
+- **Every Scenario model, signed in.** In the Model menu of the prompt bar or
+  of a card, *Browse models…* (also in *Settings ▸ Model catalog*) lists
+  Scenario's whole public catalog, live, by kind: images, video, 3D, audio and
+  rigging. One pick adds a model to the Model menu, and it runs on your
+  Scenario account: Unreal Canvas makes the calls, keeps the sign-in in your
+  system's credential store and asks before a run spends. Unreal Canvas's own
+  pre-added Scenario models still use a Scenario API key.
 - **The Scenario Project card** (*Insert ▸ Scenario Project*): pick the
-  Scenario team and project your Scenario models work in. Generation stays
-  Unreal Canvas's own: its prompt bar, its Model menu and its cards.
+  Scenario team and project to work in. Unreal Canvas keeps the pick for your
+  next cards and sessions. Sending it with each run needs a change in Unreal
+  Canvas ([docs/ARCHITECTURE.md](docs/ARCHITECTURE.md)); until then a run
+  spends the credits of your first Scenario team, in its default project.
 - **The Scenario panel** (left rail, and a button in the top bar):
   - your Scenario library, searchable by text and kind; *Add to canvas*
     brings assets in as cards;
@@ -63,12 +56,11 @@ install [Git](https://git-scm.com/downloads) first if you don't have it.
 
 | Path | What |
 | --- | --- |
-| `extension.json` | The manifest: capabilities with their reasons, outbound hosts, panel, commands, menus, agent tools |
+| `extension.json` | The manifest: capabilities with their reasons, outbound hosts, panel, commands, menus, agent tools, the card's code |
 | `schemas/auth/account.json` | The Scenario sign-in (OAuth authorization code with PKCE, public client, port 38919) |
-| `schemas/providers/scenario.json` | The built-in Scenario provider, taken over: the sign-in, the catalog reader, the key link |
-| `schemas/media/*.json` | How a card's input reaches Scenario: an upload, whose asset id goes in the request (`scenario-upload.json` takes the built-in one's place) |
-| `schemas/media-out/*.json` | How a result becomes a file: the job's asset, then its download (`scenario-download.json` takes the built-in one's place) |
-| `schemas/services/*.json` | One file per model |
+| `schemas/providers/scenario.json` | The built-in Scenario provider, taken over: the sign-in, the catalog reader and the request every model sends, the key link |
+| `schemas/media/scenario-upload.json` | How a card's input reaches Scenario: an upload, whose asset id goes in the request (in place of the built-in one) |
+| `schemas/media-out/scenario-download.json` | How a result becomes a file: the job's asset, then its download (in place of the built-in one) |
 | `code/main.js` | The Scenario Project card, built from `code-src/` (`npm run build`) |
 | `panel/` | The Scenario panel |
 | `skills/`, `help/` | A skill and a help page the assistant can look up |
@@ -88,7 +80,6 @@ Unreal Canvas loads.
 
 ```sh
 python3 tools/canvas.py check                   # the rules Unreal Canvas loads an extension by
-python3 tools/canvas.py models                  # after changing schemas/services: rewrites panel/models.json
 python3 -m unittest discover -s tools/tests     # the checks and the build
 npm ci && npm run build                         # after changing code-src/: rewrites code/main.js
 node --test tools/tests/*.test.js tools/tests/*.test.mjs   # the panel's and the card's rules
@@ -103,9 +94,9 @@ To try a change, `python3 tools/canvas.py build --out <dir>` and copy
 `<dir>/scenario.canvas` into Unreal Canvas's drafts folder
 (`%APPDATA%\com.epicgames.unrealcanvas\extensions-dev\` on Windows). A draft
 reloads on each save; a sign-in added while the app runs needs one restart.
-A draft's card types wait for *Allow card types* on its row, once.
-`--env FILE.json` points the build at another Scenario environment
-(`{"api", "issuer", "clientId", "app", "hosts", "modelPrefix"}`); keep such
+A draft waits for *Allow model definitions* and *Allow card types* on its row,
+once each. `--env FILE.json` points the build at another Scenario environment
+(`{"api", "issuer", "clientId", "app", "hosts"}`); keep such
 files out of the repository. `--zip` also writes the package that *Install ▾ ▸
 From a package file* takes.
 

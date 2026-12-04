@@ -5,9 +5,8 @@
   check   the package follows the rules Unreal Canvas 0.24 loads extensions by:
           ids under the extension's id, schemas that name only the sign-in,
           provider and downloads the extension brings, the files the manifest
-          names, the bridge the panel loads, at most 8 outbound hosts,
-          panel/models.json in step with the services. Stdlib only, so CI runs it.
-  models  writes panel/models.json from schemas/services (the panel's Models tab).
+          names, the bridge the panel loads, at most 8 outbound hosts. Stdlib
+          only, so CI runs it.
   build   copies the package, without this repository's development files, into
           DIR/<id>, and can point the copy at another Scenario environment.
           --zip also writes DIR/<id>-<version>.zip, the form Install > From a
@@ -15,13 +14,11 @@
 
 Usage:
   python3 tools/canvas.py check
-  python3 tools/canvas.py models
   python3 tools/canvas.py build --out DIR [--zip]
       [--env FILE.json] [--api URL] [--issuer URL] [--client-id ID] [--app URL] [--host NAME ...]
 
 An --env file holds the same settings as JSON: {"api", "issuer", "clientId",
-"app", "hosts": [...], "modelPrefix"}. modelPrefix replaces the "model_" that
-starts each model id, for an environment whose models are named another way.
+"app", "hosts": [...]}.
 Keep files for internal environments out of the repository.
 """
 import argparse
@@ -71,7 +68,6 @@ CATEGORIES = {
 PARAM_TYPES = {"seed", "count", "number", "slider", "toggle", "select", "text", "textArea", "aspectRatio", "resolution", "negativePrompt"}
 MENUS = {"app.toolbar", "canvas.insert", "canvas.pane", "card.context", "selection.context", "viewer.toolbar"}
 # Model ids this extension runs, read from a service's submit URL.
-MODEL_URL_RE = re.compile(r"/generate/custom/([A-Za-z0-9._-]+)$")
 
 
 def load_json(path, problems):
@@ -103,25 +99,6 @@ def walk_strings(value):
     elif isinstance(value, list):
         for item in value:
             yield from walk_strings(item)
-
-
-def model_rows(package, problems=None):
-    """The Models tab's rows: one per service, in file order."""
-    rows = []
-    for folder, path in schema_files(package):
-        if folder != "services":
-            continue
-        service = load_json(path, problems if problems is not None else [])
-        if not isinstance(service, dict):
-            continue
-        submit = ((service.get("transport") or {}).get("submit") or (service.get("transport") or {}).get("request") or {})
-        match = MODEL_URL_RE.search(str(submit.get("url", "")))
-        rows.append({
-            "label": service.get("label", ""),
-            "category": service.get("category", ""),
-            "model": match.group(1) if match else "",
-        })
-    return rows
 
 
 def check(package=PACKAGE):
@@ -276,20 +253,7 @@ def check(package=PACKAGE):
                         problems.append(f"{name}: a rest-poll transport needs {key}")
             if transport.get("kind") in {"comfyui", "local-worker"}:
                 problems.append(f"{name}: transport {transport['kind']} is not one this extension uses")
-
-    models_path = package / "panel" / "models.json"
-    if models_path.is_file():
-        if load_json(models_path, problems) != model_rows(package):
-            problems.append("panel/models.json: out of step with schemas/services (run: python3 tools/canvas.py models)")
-    else:
-        problems.append("panel/models.json: missing (run: python3 tools/canvas.py models)")
     return problems
-
-
-def write_models(package=PACKAGE):
-    path = package / "panel" / "models.json"
-    path.write_text(json.dumps(model_rows(package), indent=2) + "\n", encoding="utf-8")
-    return path
 
 
 def environment(args):
@@ -314,9 +278,8 @@ def retarget(out, env):
         replacements.append((PROD_ISSUER, env["issuer"]))
     if env.get("app"):
         replacements.append((PROD_APP, env["app"]))
-    if env.get("modelPrefix"):
-        replacements.append(("/generate/custom/model_", "/generate/custom/" + env["modelPrefix"]))
-    for path in list((out / "schemas").rglob("*.json")) + [out / "panel" / "config.js"]:
+    # The card's code calls the API too: its build is retargeted with the rest.
+    for path in list((out / "schemas").rglob("*.json")) + [out / "panel" / "config.js", out / "code" / "main.js"]:
         text = path.read_text(encoding="utf-8")
         for old, new in replacements:
             text = text.replace(old, new)
@@ -369,7 +332,6 @@ def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     sub = parser.add_subparsers(dest="command", required=True)
     sub.add_parser("check")
-    sub.add_parser("models")
     b = sub.add_parser("build")
     b.add_argument("--out", required=True)
     b.add_argument("--zip", action="store_true")
@@ -387,9 +349,6 @@ def main(argv=None):
             print(problem)
         print("scenario.canvas: " + ("ok" if not problems else f"{len(problems)} problem(s)"))
         return 1 if problems else 0
-    if args.command == "models":
-        print(write_models())
-        return 0
     problems = check()
     if problems:
         print("\n".join(problems))
