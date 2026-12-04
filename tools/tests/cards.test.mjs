@@ -79,6 +79,9 @@ test("a card takes its picture from another card of the canvas that shows one", 
     { value: "b", label: "Shrine (2)" },
     { value: "f", label: "Scenario Image: A carved sandstone shrine with a golden..." },
   ]);
+  // A stack's canvas and the tab's: each card once.
+  const stack = { nodes: [shown("g", "Stacked", ["C:/cache/g.png"]), canvas.nodes[0]] };
+  assert.deepEqual(pictureCards([stack, canvas], "self").map((o) => o.value), ["g", "a", "b", "f"]);
   assert.equal(pictureOf(canvas.nodes[1]), "C:/cache/b.webp?v=2");
   assert.equal(pictureOf({ results: [{ files: ["x.jpg"] }, { files: ["y.png"] }], activeResultIndex: 1 }), "y.png");
   assert.equal(pictureOf({ results: [] }), undefined);

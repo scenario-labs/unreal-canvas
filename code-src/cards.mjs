@@ -55,14 +55,17 @@ export function pictureOf(node) {
 }
 
 /**
- * The cards of a canvas that show a picture, as dropdown options, `selfId` left
- * out: a card on a canvas has no pins, so it takes its picture from one of them.
+ * The cards of one or more canvases that show a picture, as dropdown options,
+ * `selfId` left out: a card on a canvas has no pins, so it takes its picture
+ * from one of them.
  */
-export function pictureCards(canvas, selfId) {
+export function pictureCards(canvases, selfId) {
   const seen = new Map();
+  const listed = new Set();
   const options = [];
-  for (const node of canvas?.nodes ?? []) {
-    if (node.id === selfId || node.archivedAt || !pictureOf(node)) continue;
+  for (const node of [canvases].flat().flatMap((canvas) => canvas?.nodes ?? [])) {
+    if (node.id === selfId || listed.has(node.id) || node.archivedAt || !pictureOf(node)) continue;
+    listed.add(node.id);
     let name = String(node.name || "Picture");
     const prompt = typeof node.params?.prompt === "string" ? node.params.prompt.trim() : "";
     if (prompt && !name.startsWith(prompt.slice(0, 16))) {

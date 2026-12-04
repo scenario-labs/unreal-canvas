@@ -7,6 +7,7 @@ import {
   getPlatform,
   loadSignal,
   useCanvasStore,
+  useShallow,
   ParamRow,
   CustomSelect,
   CheckboxParamInput,
@@ -8632,11 +8633,13 @@ function pictureOf(node) {
   const result = results[node?.activeResultIndex] ?? results[results.length - 1];
   return (result?.files ?? []).find((file) => PICTURE.test(String(file).split(/[?#]/)[0]));
 }
-function pictureCards(canvas, selfId) {
+function pictureCards(canvases, selfId) {
   const seen = /* @__PURE__ */ new Map();
+  const listed = /* @__PURE__ */ new Set();
   const options = [];
-  for (const node of canvas?.nodes ?? []) {
-    if (node.id === selfId || node.archivedAt || !pictureOf(node)) continue;
+  for (const node of [canvases].flat().flatMap((canvas) => canvas?.nodes ?? [])) {
+    if (node.id === selfId || listed.has(node.id) || node.archivedAt || !pictureOf(node)) continue;
+    listed.add(node.id);
     let name = String(node.name || "Picture");
     const prompt = typeof node.params?.prompt === "string" ? node.params.prompt.trim() : "";
     if (prompt && !name.startsWith(prompt.slice(0, 16))) {
@@ -8828,7 +8831,9 @@ function makeEditor(kind) {
     );
     const [price, setPrice] = useState("");
     const [search, setSearch] = useState("");
-    const shown = useCanvasStore((s) => s.activeCanvasId ? s.canvases[s.activeCanvasId] : void 0);
+    const shown = useCanvasStore(useShallow((s) => Object.values(s.canvases).filter(
+      (c) => c.id === s.activeCanvasId || c.nodes.some((n) => n.id === node.id)
+    )));
     if (lists.loading) return note("Loading your Scenario teams and models...");
     if (lists.error) return note(lists.error, "error");
     const projects = projectOptions(lists.value.teams);
@@ -8837,7 +8842,7 @@ function makeEditor(kind) {
     if (chosen && !models.some((m) => m.value === chosen.id)) models.unshift({ value: chosen.id, label: chosen.name ?? chosen.id });
     const fields = model.value ? fieldsFor(model.value) : [];
     const takesPicture = Boolean(model.value && pictureInput(model.value));
-    const pictures = [{ value: "", label: "None" }, ...pictureCards(shown ?? canvas, node.id)];
+    const pictures = [{ value: "", label: "None" }, ...pictureCards(shown.length ? shown : canvas, node.id)];
     const checkPrice = async () => {
       setPrice("Checking...");
       try {
