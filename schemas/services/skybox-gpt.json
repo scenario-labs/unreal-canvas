@@ -16,7 +16,7 @@
   ],
   "maxImageSlots": 10,
   "auth": "scenario.canvas.account",
-  "provider": "scenario.canvas.cloud",
+  "provider": "scenario",
   "paramShape": {
     "maxPromptLength": 2048
   },

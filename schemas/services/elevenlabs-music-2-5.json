@@ -7,7 +7,7 @@
     "txt2audio"
   ],
   "auth": "scenario.canvas.account",
-  "provider": "scenario.canvas.cloud",
+  "provider": "scenario",
   "paramShape": {
     "maxPromptLength": 4100
   },

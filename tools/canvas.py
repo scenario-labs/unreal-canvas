@@ -195,7 +195,9 @@ def check(package=PACKAGE):
         if not tool.get("description") or not isinstance(tool.get("inputSchema"), dict):
             problems.append(f"{where}: tool {tool.get('id')} needs a description and an inputSchema")
 
-    # Schemas: what the app refuses in an extension that only adds.
+    # Schemas: what the app refuses in an extension that only adds. With "schemas": {"loadAs": "plugin"}
+    # they load as a plugin's: any id (a built-in's takes its place), built-in sign-ins, order and sync.
+    as_plugin = (manifest.get("schemas") or {}).get("loadAs") == "plugin"
     declared = {folder: {} for folder in KINDS}
     schemas = []
     for folder, path in schema_files(package):
@@ -210,12 +212,12 @@ def check(package=PACKAGE):
             if key not in data:
                 problems.append(f"{name}: {key} is missing")
         sid = str(data.get("id", ""))
-        if not SCHEMA_ID_RE.match(sid) or not sid.startswith(ext_id + "."):
+        if not SCHEMA_ID_RE.match(sid) or not (as_plugin or sid.startswith(ext_id + ".")):
             problems.append(f"{name}: id '{sid}' must start with '{ext_id}.'")
         if sid in declared[folder]:
             problems.append(f"{name}: id '{sid}' is also declared by {declared[folder][sid]}")
         declared[folder][sid] = name
-        for forbidden in ("order", "defaults", "group", "usagePolicy"):
+        for forbidden in () if as_plugin else ("order", "defaults", "group", "usagePolicy"):
             if forbidden in data:
                 problems.append(f"{name}: an extension's schema may not set {forbidden}")
         for text in walk_strings(data):
@@ -228,10 +230,10 @@ def check(package=PACKAGE):
     uploads_handled = {d.get("produces") for f, _, d in schemas if f == "media"}
     for folder, name, data in schemas:
         auth = data.get("auth") or data.get("defaultAuth")
-        if auth and auth != "none" and auth not in declared["auth"]:
+        if auth and auth != "none" and auth not in declared["auth"] and not as_plugin:
             problems.append(f"{name}: names sign-in '{auth}', which the extension does not bring")
         if folder == "auth":
-            if not str(data.get("credentialKey", "")).startswith(ext_id + "."):
+            if not as_plugin and not str(data.get("credentialKey", "")).startswith(ext_id + "."):
                 problems.append(f"{name}: credentialKey must start with '{ext_id}.'")
             oauth = data.get("oauth") or {}
             if data.get("scheme") == "oauth2-authcode-pkce":
@@ -239,11 +241,11 @@ def check(package=PACKAGE):
                     problems.append(f"{name}: a sign-in needs oauth.discoveryUrl and a public clientId")
                 if "clientSecret" in oauth:
                     problems.append(f"{name}: a sign-in profile never holds a client secret")
-            for forbidden in ("routes", "legacyCredentialNames", "signIn"):
+            for forbidden in () if as_plugin else ("routes", "legacyCredentialNames", "signIn"):
                 if forbidden in data:
                     problems.append(f"{name}: an extension's sign-in may not set {forbidden}")
         if folder == "services":
-            if data.get("provider") and data["provider"] not in declared["providers"]:
+            if data.get("provider") and data["provider"] not in declared["providers"] and not as_plugin:
                 problems.append(f"{name}: provider '{data['provider']}' is not one the extension brings")
             if data.get("category") not in CATEGORIES:
                 problems.append(f"{name}: category '{data.get('category')}' is not one the app runs")

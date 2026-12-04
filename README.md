@@ -13,7 +13,9 @@ install [Git](https://git-scm.com/downloads) first if you don't have it.
    repository*.
 2. Enter `https://github.com/scenario-labs/unreal-canvas` and install. Leave
    the tag empty to get the newest release.
-3. Press *Allow* on the Scenario row.
+3. Press *Allow model definitions* on the Scenario row. Its models load as a
+   plugin's: they take the place of Unreal Canvas's built-in Scenario provider
+   (the row lists what that allows).
 4. In *Settings ▸ Model providers*, press *Restart Unreal Canvas* on
    *Scenario account*: a sign-in added while the app runs needs one restart.
 5. Press *Sign in* on *Scenario account*. Your browser opens Scenario's
@@ -25,8 +27,13 @@ install [Git](https://git-scm.com/downloads) first if you don't have it.
 
 ## What it adds
 
-- **Scenario models in the Model menu.** Fourteen models, under
-  *Extension: Scenario* in the toolshelf and in every generator card:
+- **Every Scenario model, signed in.** The extension takes the place of
+  Unreal Canvas's built-in Scenario provider: its models run on your Scenario
+  account instead of an API key, and *Settings ▸ Model catalog ▸ Browse
+  models…* lists Scenario's whole catalog, live. The built-in Scenario routes
+  keep working with an API key.
+- **Fourteen picked models, ready in the Model menu** under *Scenario*, in
+  the toolshelf and in every generator card:
   - images, with reference pictures: GPT Image 2.5 Flare and Sunburst,
     Gemini 3.1, Seedream 5.0 Pro, Scenario Skybox GPT;
   - video, with start and end frames: P-Video 2 Pro, Gemini Omni 1.1 Flash,
@@ -55,9 +62,9 @@ install [Git](https://git-scm.com/downloads) first if you don't have it.
 | --- | --- |
 | `extension.json` | The manifest: capabilities with their reasons, outbound hosts, panel, commands, menus, agent tools |
 | `schemas/auth/account.json` | The Scenario sign-in (OAuth authorization code with PKCE, public client, port 38919) |
-| `schemas/providers/scenario.json` | The provider the models list under |
-| `schemas/media/upload.json` | How a card's input reaches Scenario: an upload, whose asset id goes in the request |
-| `schemas/media-out/*.json` | How a result becomes a file: the job's asset, then its download |
+| `schemas/providers/scenario.json` | The built-in Scenario provider, taken over: the sign-in, the catalog reader, the key link |
+| `schemas/media/*.json` | How a card's input reaches Scenario: an upload, whose asset id goes in the request (`scenario-upload.json` takes the built-in one's place) |
+| `schemas/media-out/*.json` | How a result becomes a file: the job's asset, then its download (`scenario-download.json` takes the built-in one's place) |
 | `schemas/services/*.json` | One file per model |
 | `panel/` | The Scenario panel |
 | `skills/`, `help/` | A skill and a help page the assistant can look up |
