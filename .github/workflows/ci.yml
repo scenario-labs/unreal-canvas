@@ -1,0 +1,35 @@
+name: CI
+
+# The extension's checks: the rules Unreal Canvas loads an extension by, the
+# build, and the panel's own logic.
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  check:
+    name: check
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 24
+      - name: Extension rules
+        run: python3 tools/canvas.py check
+      - name: Checks and build
+        run: python3 -m unittest discover -s tools/tests
+      - name: Panel logic
+        run: node --test tools/tests/*.test.js
