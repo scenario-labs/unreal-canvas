@@ -15,7 +15,7 @@
     }
   ],
   "auth": "scenario.canvas.account",
-  "provider": "scenario.canvas.cloud",
+  "provider": "scenario",
   "params": [
     {
       "type": "select",

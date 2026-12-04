@@ -16,7 +16,7 @@
   ],
   "maxImageSlots": 14,
   "auth": "scenario.canvas.account",
-  "provider": "scenario.canvas.cloud",
+  "provider": "scenario",
   "params": [
     {
       "type": "aspectRatio",

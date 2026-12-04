@@ -92,10 +92,15 @@ matter most per model. `tools/canvas.py` checks every rule the app applies to
 an extension's schemas; the app's own `get_extension_status` reported 14
 routes, 1 provider, 1 sign-in, 1 upload and 4 downloads loaded, none refused.
 
-Epic's catalog reader for Scenario (*Browse models…*) belongs to Epic's
-built-in Scenario provider. An extension may only bring a user-browsed
-OpenAPI reader, which Scenario does not publish per model. Our curated list
-is the extension's catalog for now.
+The extension loads its schemas as a plugin's (`"schemas": { "loadAs": "plugin" }`
+in `extension.json`), so its files may take the ids of Unreal Canvas's own.
+`schemas/providers/scenario.json` takes the place of the built-in Scenario
+provider: the same catalog reader (*Browse models…*, every public Scenario
+model), run on the extension's sign-in, with the key link fixed and the
+provider listed first. The built-in upload and download are taken over the
+same way; the built-in routes keep the API key. The user allows this once
+(*Allow model definitions*), unless the extension came with the
+installation or a catalog installed it by default.
 
 ### The panel
 

@@ -32,10 +32,12 @@ class CanvasPackageTest(unittest.TestCase):
         self.assertEqual(canvas.check(canvas.PACKAGE), [])
 
     def test_ids_must_sit_under_the_extension_id(self):
+        self.edit("extension.json", lambda d: d.pop("schemas"))  # an extension's rules
         self.edit("schemas/services/gpt-image-2-5-flare.json", lambda d: d.update(id="gpt-image"))
         self.assertIn("must start with 'scenario.canvas.'", self.problems())
 
     def test_a_service_may_only_name_the_extension_own_sign_in(self):
+        self.edit("extension.json", lambda d: d.pop("schemas"))  # an extension's rules
         self.edit("schemas/services/tripo-p2.json", lambda d: d.update(auth="fal-key"))
         self.assertIn("names sign-in 'fal-key'", self.problems())
 
@@ -87,6 +89,14 @@ class CanvasPackageTest(unittest.TestCase):
         with zipfile.ZipFile(archive) as zf:
             self.assertIn("extension.json", zf.namelist())
             self.assertIn("panel/unrealcanvas-bridge.js", zf.namelist())
+
+    def test_loading_as_a_plugin_allows_built_in_ids_and_order(self):
+        self.assertIn('"id": "scenario"', (self.package / "schemas" / "providers" / "scenario.json").read_text(encoding="utf-8"))
+        self.assertEqual(self.problems(), "")
+        self.edit("extension.json", lambda d: d.pop("schemas"))
+        problems = self.problems()
+        self.assertIn("id 'scenario' must start with 'scenario.canvas.'", problems)
+        self.assertIn("may not set order", problems)
 
     def test_the_panel_needs_the_bridge(self):
         (self.package / canvas.BRIDGE).unlink()

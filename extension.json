@@ -7,6 +7,9 @@
   "description": "Scenario's image, video, 3D and audio models in the Model menu, signed in with your Scenario account. A Scenario panel brings your Scenario library onto the canvas, sends cards back to it, and shows your credits.",
   "icon": "icon.svg",
   "unrealcanvas": ">=0.24.0",
+  "schemas": {
+    "loadAs": "plugin"
+  },
   "repository": {
     "url": "https://github.com/scenario-labs/unreal-canvas"
   },

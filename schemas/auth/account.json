@@ -10,5 +10,8 @@
     "redirectPort": 38919,
     "displayNameClaim": "email",
     "clientId": "cIvyZyvAs2SFAskm"
-  }
+  },
+  "proxyOrigins": [
+    "https://api.cloud.scenario.com"
+  ]
 }
