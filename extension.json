@@ -4,7 +4,7 @@
   "name": "Scenario",
   "version": "0.1.0",
   "publisher": "Scenario",
-  "description": "Scenario's image, video, 3D and audio models in Unreal Canvas, signed in with your Scenario account: every Scenario model in the catalog, Scenario cards that run any of them in the team and project you pick, and a Scenario panel that brings your library onto the canvas, sends cards back to it and shows your credits.",
+  "description": "Scenario's image, video, 3D and audio models in Unreal Canvas, signed in with your Scenario account: every Scenario model in the catalog, a card to pick your Scenario team and project, and a Scenario panel that brings your library onto the canvas, sends cards back to it and shows your credits.",
   "icon": "icon.svg",
   "unrealcanvas": ">=0.24.0",
   "schemas": {

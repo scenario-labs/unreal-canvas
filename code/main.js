@@ -6,15 +6,10 @@ import {
   pin,
   getPlatform,
   loadSignal,
-  useCanvasStore,
-  useShallow,
   ParamRow,
   CustomSelect,
-  CheckboxParamInput,
-  NumericParamInput,
   useParamHelpers,
-  sectionHeaderStyle,
-  inputStyle
+  sectionHeaderStyle
 } from "@merlin/plugin-api";
 
 // node_modules/@scenario-labs/sdk/internal/utils/uuid.mjs
@@ -8579,45 +8574,6 @@ var globalEnvironment = new Environment({
 });
 
 // code-src/cards.mjs
-var KINDS = [
-  {
-    kind: "scenario.image",
-    label: "Scenario Image",
-    output: "image",
-    ext: "png",
-    capabilities: ["txt2img", "img2img"],
-    description: "Makes a picture with any Scenario image model, in the Scenario team and project you pick."
-  },
-  {
-    kind: "scenario.mesh",
-    label: "Scenario 3D",
-    output: "mesh",
-    ext: "glb",
-    capabilities: ["txt23d", "img23d"],
-    description: "Makes a 3D model with any Scenario 3D model, in the Scenario team and project you pick."
-  },
-  {
-    kind: "scenario.video",
-    label: "Scenario Video",
-    output: "video",
-    ext: "mp4",
-    capabilities: ["txt2video", "img2video"],
-    description: "Makes a video with any Scenario video model, in the Scenario team and project you pick."
-  },
-  {
-    kind: "scenario.audio",
-    label: "Scenario Audio",
-    output: "audio",
-    ext: "mp3",
-    capabilities: ["txt2audio"],
-    description: "Makes a sound or a piece of music with any Scenario audio model, in the Scenario team and project you pick."
-  }
-];
-function modelsFor(models, kind, search = "") {
-  const wanted = new Set(kind.capabilities);
-  const words = search.toLowerCase().split(/\s+/).filter(Boolean);
-  return models.filter((m) => (m.type ?? "custom") === "custom" && (m.capabilities ?? []).some((c) => wanted.has(c))).filter((m) => words.every((w) => String(m.name ?? m.id).toLowerCase().includes(w))).sort((a, b) => String(a.name ?? a.id).localeCompare(String(b.name ?? b.id)));
-}
 function projectOptions(teams) {
   const options = [];
   for (const team of teams ?? []) {
@@ -8627,418 +8583,133 @@ function projectOptions(teams) {
   }
   return options;
 }
-var PICTURE = /\.(png|jpe?g|webp)$/i;
-function pictureOf(node) {
-  const results = node?.results ?? [];
-  const result = results[node?.activeResultIndex] ?? results[results.length - 1];
-  return (result?.files ?? []).find((file) => PICTURE.test(String(file).split(/[?#]/)[0]));
-}
-function pictureCards(canvases, selfId) {
-  const seen = /* @__PURE__ */ new Map();
-  const listed = /* @__PURE__ */ new Set();
-  const options = [];
-  for (const node of [canvases].flat().flatMap((canvas) => canvas?.nodes ?? [])) {
-    if (node.id === selfId || listed.has(node.id) || node.archivedAt || !pictureOf(node)) continue;
-    listed.add(node.id);
-    let name = String(node.name || "Picture");
-    const prompt = typeof node.params?.prompt === "string" ? node.params.prompt.trim() : "";
-    if (prompt && !name.startsWith(prompt.slice(0, 16))) {
-      name += `: ${prompt.length > 40 ? `${prompt.slice(0, 40).trimEnd()}...` : prompt}`;
-    }
-    const count = (seen.get(name) ?? 0) + 1;
-    seen.set(name, count);
-    options.push({ value: node.id, label: count > 1 ? `${name} (${count})` : name });
-  }
-  return options;
-}
-function pictureInput(model) {
-  return (model?.inputs ?? []).find((i) => (i.type === "file" || i.type === "file_array") && (i.kind ?? "image") === "image");
-}
-function fieldsFor(model) {
-  const picture = pictureInput(model);
-  return (model?.inputs ?? []).flatMap((input) => {
-    if (input.name === "prompt" || input === picture) return [];
-    const base = { name: input.name, label: input.label ?? input.name, default: input.default, description: input.description };
-    if (Array.isArray(input.allowedValues) && input.allowedValues.length && (input.type === "string" || input.type === "number")) {
-      return [{ ...base, control: "select", options: input.allowedValues.map(String), number: input.type === "number" }];
-    }
-    if (input.type === "number") return [{ ...base, control: "number", min: input.min, max: input.max, step: input.step }];
-    if (input.type === "boolean") return [{ ...base, control: "checkbox" }];
-    if (input.type === "string") return [{ ...base, control: "text" }];
-    return [];
-  });
-}
-var FIELD_PREFIX = "field_";
-function requestBody(model, params, prompt, pictureAssetId) {
-  const body = {};
-  const inputs = model?.inputs ?? [];
-  if (prompt && inputs.some((i) => i.name === "prompt")) body.prompt = prompt;
-  const picture = pictureInput(model);
-  if (pictureAssetId && picture) body[picture.name] = picture.type === "file_array" ? [pictureAssetId] : pictureAssetId;
-  for (const field of fieldsFor(model)) {
-    const value = params?.[FIELD_PREFIX + field.name];
-    if (value === void 0 || value === "" || value === null) continue;
-    body[field.name] = field.control === "select" && field.number ? Number(value) : value;
-  }
-  return body;
-}
-var EXTENSIONS = {
-  "image/png": "png",
-  "image/jpeg": "jpg",
-  "image/webp": "webp",
-  "model/gltf-binary": "glb",
-  "model/gltf+json": "gltf",
-  "application/octet-stream": null,
-  "video/mp4": "mp4",
-  "video/webm": "webm",
-  "audio/mpeg": "mp3",
-  "audio/wav": "wav",
-  "audio/x-wav": "wav"
-};
-function outputName(asset, kind) {
-  const ext = EXTENSIONS[asset?.mimeType] ?? kind.ext;
-  return `scenario-${asset?.id ?? "result"}.${ext}`;
-}
-function jobState(job) {
-  const status = String(job?.status ?? "");
-  if (status === "success") return { done: true };
-  if (["failed", "failure", "canceled"].includes(status)) {
-    return { failed: true, message: job?.metadata?.error || `The Scenario job ended as ${status}.` };
-  }
-  const progress = Number(job?.progress);
-  return { running: true, fraction: Number.isFinite(progress) ? Math.max(0, Math.min(1, progress)) : null, status };
+function projectTitle(options, projectId) {
+  if (!projectId) return "Pick your Scenario team and project";
+  return options.find((o) => o.value === projectId)?.title ?? "That project is no longer available: pick another";
 }
 
 // code-src/main.mjs
 var SIGN_IN = "scenario.canvas.account";
 var API = "https://api.cloud.scenario.com/v1";
-var DEFAULT_PROJECT_KEY = "scenario.canvas.projectId";
+var KIND = "scenario.project";
+var STORED_PROJECT_KEY = "scenario.canvas.projectId";
 async function viaCanvas(url, init = {}) {
   const target = String(typeof url === "string" ? url : url.url ?? url);
   const headers = new Headers(init.headers);
   headers.delete("authorization");
   const platform = await getPlatform();
-  if (target.startsWith(API + "/") || target === API) {
-    const answer = await platform.http.fetch(target, { ...init, headers, auth: SIGN_IN });
-    if (answer.status === 412 && answer.headers.get("x-merlin-auth-missing")) {
-      throw new Error("Sign in to Scenario first: Settings > Model providers > Scenario account.");
-    }
-    return answer;
+  const answer = await platform.http.fetch(target, { ...init, headers, auth: SIGN_IN });
+  if (answer.status === 412 && answer.headers.get("x-merlin-auth-missing")) {
+    throw new Error("Sign in to Scenario first: Settings > Model providers > Scenario account.");
   }
-  try {
-    return await fetch(target, { ...init, headers });
-  } catch {
-    return platform.http.fetch(target, { ...init, headers });
-  }
+  return answer;
 }
 var scenario = new Scenario2({ bearerAuth: "unreal-canvas", baseURL: API, fetch: viaCanvas, maxRetries: 2 });
-var catalog;
-function loadCatalog() {
-  catalog ??= (async () => {
+var teamsList;
+function loadTeams() {
+  teamsList ??= (async () => {
     const { teams = [] } = await scenario.teams.list();
-    const withProjects = await Promise.all(teams.map(async (team) => {
+    return Promise.all(teams.map(async (team) => {
       if (Array.isArray(team.projects) && team.projects.length) return team;
       const projects = [];
       for await (const project of scenario.projects.list({ teamId: team.id })) projects.push(project);
       return { ...team, projects };
     }));
-    const models = [];
-    for await (const model of scenario.models.list({ privacy: "public", pageSize: 100 })) models.push(model);
-    return { teams: withProjects, models };
   })();
-  catalog.catch(() => {
-    catalog = void 0;
+  teamsList.catch(() => {
+    teamsList = void 0;
   });
-  return catalog;
+  return teamsList;
 }
-var modelDetails = /* @__PURE__ */ new Map();
-function loadModel(modelId, projectId) {
-  const key = `${projectId}|${modelId}`;
-  if (!modelDetails.has(key)) {
-    const promise = scenario.models.retrieve(modelId, { projectId }).then((answer) => answer.model);
-    promise.catch(() => modelDetails.delete(key));
-    modelDetails.set(key, promise);
-  }
-  return modelDetails.get(key);
-}
-function rememberedProject() {
+function storedProject() {
   try {
-    return globalThis.localStorage?.getItem(DEFAULT_PROJECT_KEY) ?? "";
+    return globalThis.localStorage?.getItem(STORED_PROJECT_KEY) ?? "";
   } catch {
     return "";
   }
 }
-function rememberProject(projectId) {
+function storeProject(projectId) {
   try {
-    globalThis.localStorage?.setItem(DEFAULT_PROJECT_KEY, projectId);
+    globalThis.localStorage?.setItem(STORED_PROJECT_KEY, projectId);
   } catch {
   }
 }
-function useAsync(load, deps) {
+function useTeams() {
   const [state, setState] = useState({ loading: true });
   useEffect(() => {
     let live = true;
-    setState({ loading: true });
-    Promise.resolve().then(load).then(
-      (value) => live && setState({ value }),
+    loadTeams().then(
+      (teams) => live && setState({ options: projectOptions(teams) }),
       (error) => live && setState({ error: String(error?.message ?? error) })
     );
     return () => {
       live = false;
     };
-  }, deps);
+  }, []);
   return state;
 }
-var note = (text, tone) => h("div", { style: { padding: "4px 0", fontSize: 12, color: tone === "error" ? "var(--color-error-text)" : "var(--color-text-secondary)" } }, text);
-function FieldInput({ field, value, setParam }) {
-  const key = FIELD_PREFIX + field.name;
-  if (field.control === "select") {
-    return h(CustomSelect, {
-      value: value === void 0 ? String(field.default ?? "") : String(value),
-      options: field.options.map((o) => ({ value: o, label: o })),
-      onChange: (v) => setParam(key, v),
-      "aria-label": field.label
-    });
-  }
-  if (field.control === "number") {
-    return h(NumericParamInput, {
-      value: Number(value ?? field.default ?? 0),
-      min: field.min,
-      max: field.max,
-      step: field.step,
-      ariaLabel: field.label,
-      onCommit: (v) => setParam(key, v)
-    });
-  }
-  if (field.control === "checkbox") {
-    return h(CheckboxParamInput, { checked: Boolean(value ?? field.default), onChange: (v) => setParam(key, v), ariaLabel: field.label });
-  }
-  return h("input", {
-    style: inputStyle,
-    defaultValue: String(value ?? field.default ?? ""),
-    "aria-label": field.label,
-    onBlur: (e) => setParam(key, e.target.value)
-  });
-}
-function makeEditor(kind) {
-  return function ScenarioEditor({ node, canvasId, canvas }) {
-    const { setParam } = useParamHelpers(canvasId, node.id, node.pins);
-    const params = node.params ?? {};
-    const lists = useAsync(loadCatalog, []);
-    const model = useAsync(
-      () => params.modelId && params.projectId ? loadModel(params.modelId, params.projectId) : null,
-      [params.modelId, params.projectId]
-    );
-    const [price, setPrice] = useState("");
-    const [search, setSearch] = useState("");
-    const shown = useCanvasStore(useShallow((s) => Object.values(s.canvases).filter(
-      (c) => c.id === s.activeCanvasId || c.nodes.some((n) => n.id === node.id)
-    )));
-    if (lists.loading) return note("Loading your Scenario teams and models...");
-    if (lists.error) return note(lists.error, "error");
-    const projects = projectOptions(lists.value.teams);
-    const models = modelsFor(lists.value.models, kind, search).map((m) => ({ value: m.id, label: m.name ?? m.id }));
-    const chosen = lists.value.models.find((m) => m.id === params.modelId);
-    if (chosen && !models.some((m) => m.value === chosen.id)) models.unshift({ value: chosen.id, label: chosen.name ?? chosen.id });
-    const fields = model.value ? fieldsFor(model.value) : [];
-    const takesPicture = Boolean(model.value && pictureInput(model.value));
-    const pictures = [{ value: "", label: "None" }, ...pictureCards(shown.length ? shown : canvas, node.id)];
-    const checkPrice = async () => {
-      setPrice("Checking...");
-      try {
-        const picture = pictureInput(model.value);
-        const address = picture ? pictureOfCard(params.pictureFrom) : void 0;
-        if (!address && picture?.required) {
-          setPrice("Pick a Picture first: this model needs one.");
-          return;
-        }
-        const assetId = address ? await uploadPicture(address, params.projectId) : void 0;
-        const body = requestBody(model.value, params, params.prompt, assetId);
-        const answer = await scenario.generate.runModel(params.modelId, { body, projectId: params.projectId, dryRun: "true" }, { maxRetries: 0 });
-        setPrice(`${answer.creativeUnitsCost ?? "?"} CU per run`);
-      } catch (error) {
-        setPrice(String(error?.message ?? error));
-      }
-    };
-    return h(
-      "div",
-      null,
-      h("div", { style: sectionHeaderStyle }, kind.label),
-      h(
-        ParamRow,
-        { label: "Project", paramKey: "projectId" },
-        h(CustomSelect, {
-          value: params.projectId ?? "",
-          options: projects,
-          "aria-label": "Scenario team and project",
-          onChange: (v) => {
-            setParam("projectId", v);
-            rememberProject(v);
-          }
-        })
-      ),
-      h(
-        ParamRow,
-        { label: "Find" },
-        h("input", { style: inputStyle, value: search, placeholder: "Search models", "aria-label": "Search Scenario models", onChange: (e) => setSearch(e.target.value) })
-      ),
-      h(
-        ParamRow,
-        { label: "Model", paramKey: "modelId" },
-        h(CustomSelect, { value: params.modelId ?? "", options: models, "aria-label": "Scenario model", onChange: (v) => setParam("modelId", v) })
-      ),
-      h(
-        ParamRow,
-        { label: "Prompt", paramKey: "prompt" },
-        h("textarea", {
-          style: { ...inputStyle, minHeight: 64, resize: "vertical" },
-          defaultValue: String(params.prompt ?? ""),
-          "aria-label": "Prompt",
-          onBlur: (e) => setParam("prompt", e.target.value)
-        })
-      ),
-      takesPicture ? h(
-        ParamRow,
-        { label: "Picture", paramKey: "pictureFrom" },
-        h(CustomSelect, {
-          value: params.pictureFrom ?? "",
-          options: pictures,
-          "aria-label": "The card whose picture the model takes",
-          onChange: (v) => setParam("pictureFrom", v)
-        })
-      ) : null,
-      model.error ? note(model.error, "error") : null,
-      ...fields.map((field) => h(
-        ParamRow,
-        { key: field.name, label: field.label, paramKey: FIELD_PREFIX + field.name },
-        h(FieldInput, { field, value: params[FIELD_PREFIX + field.name], setParam })
-      )),
-      params.modelId && params.projectId && model.value ? h(
-        "div",
-        { style: { display: "flex", gap: 8, alignItems: "center", padding: "6px 0" } },
-        h("button", { type: "button", onClick: checkPrice, style: { ...inputStyle, width: "auto", cursor: "pointer" } }, "Check price"),
-        price ? note(price) : null
-      ) : null
-    );
-  };
-}
-function makeFace(kind) {
-  return function ScenarioFace({ node }) {
-    const lists = useAsync(loadCatalog, []);
-    const params = node.params ?? {};
-    const model = lists.value?.models.find((m) => m.id === params.modelId);
-    const project = lists.value && projectOptions(lists.value.teams).find((p) => p.value === params.projectId);
-    const text = model ? `${model.name} \xB7 ${project?.title ?? "pick a project"}` : "Pick a Scenario model in the Inspector";
-    return h("div", { style: { padding: "6px 8px", fontSize: 12, color: "var(--color-text-secondary)" } }, text);
-  };
-}
-async function readPicture(address) {
-  const platform = await getPlatform();
-  const answer = await fetch(platform.convertFileSrc(address));
-  if (!answer.ok) throw new Error(`Could not read the picture (${answer.status}).`);
-  return answer.blob();
-}
-var uploads = /* @__PURE__ */ new Map();
-function uploadPicture(address, projectId, signal) {
-  const key = `${projectId}|${address}`;
-  if (!uploads.has(key)) {
-    const promise = (async () => {
-      const picture = await readPicture(address);
-      const { asset } = await scenario.uploads.uploadFile(
-        { file: picture, fileName: "canvas-input.png", contentType: picture.type || "image/png", kind: "image" },
-        { query: { projectId }, signal }
-      );
-      return asset.id;
-    })();
-    promise.catch(() => uploads.delete(key));
-    uploads.set(key, promise);
-  }
-  return uploads.get(key);
-}
-function pictureOfCard(nodeId) {
-  if (!nodeId) return void 0;
-  for (const canvas of Object.values(useCanvasStore.getState().canvases)) {
-    const node = canvas.nodes.find((n) => n.id === nodeId);
-    if (node) return pictureOf(node);
-  }
-  return void 0;
-}
-var pause = (ms, signal) => new Promise((resolve, reject) => {
-  const timer = setTimeout(resolve, ms);
-  signal?.addEventListener("abort", () => {
-    clearTimeout(timer);
-    reject(signal.reason ?? new Error("Stopped."));
-  }, { once: true });
-});
-function makeAdapter(kind) {
-  return {
-    handles: [kind.kind],
-    run: async ({ node, inputs, signal, onProgress }) => {
-      const params = node.params ?? {};
-      const { projectId, modelId } = params;
-      if (!projectId) throw new Error("Pick a Scenario team and project in the card's settings.");
-      if (!modelId) throw new Error("Pick a Scenario model in the card's settings.");
-      const model = await loadModel(modelId, projectId);
-      const address = typeof inputs.image === "string" ? inputs.image : pictureOfCard(params.pictureFrom);
-      if (!address && pictureInput(model)?.required) {
-        throw new Error("This model needs a picture: pick a card in Picture, in the card's settings.");
-      }
-      let pictureAssetId;
-      if (address && pictureInput(model)) {
-        onProgress?.({ message: "Uploading the picture to Scenario..." });
-        pictureAssetId = await uploadPicture(address, projectId, signal);
-      }
-      const prompt = typeof inputs.prompt === "string" && inputs.prompt.trim() ? inputs.prompt : params.prompt;
-      const body = requestBody(model, params, prompt, pictureAssetId);
-      onProgress?.({ message: "Sent to Scenario" });
-      const { job } = await scenario.generate.runModel(modelId, { body, projectId }, { maxRetries: 0, signal });
-      const jobId = job.jobId;
-      let current = job;
-      for (; ; ) {
-        const state = jobState(current);
-        if (state.done) break;
-        if (state.failed) throw new Error(state.message);
-        onProgress?.({ fraction: state.fraction, message: `Scenario: ${state.status || "queued"}` });
-        try {
-          await pause(3e3, signal);
-        } catch (error) {
-          await scenario.jobs.triggerAction(jobId, { action: "cancel", projectId }).catch(() => {
-          });
-          throw error;
-        }
-        current = (await scenario.jobs.retrieve(jobId, { projectId })).job;
-      }
-      const assetIds = current.metadata?.assetIds ?? [];
-      if (!assetIds.length) throw new Error("The Scenario job finished without a result.");
-      const { asset } = await scenario.assets.retrieve(assetIds[0], { projectId });
-      const download = await viaCanvas(asset.url, { signal });
-      if (!download.ok) throw new Error(`Could not download the result from Scenario (${download.status}).`);
-      return {
-        outputFiles: { [outputName(asset, kind)]: await download.blob() },
-        metadata: { scenarioJobId: jobId, scenarioAssetIds: assetIds, scenarioModelId: modelId, scenarioProjectId: projectId }
-      };
+var note = (text, tone) => h("div", {
+  style: { padding: "4px 8px", fontSize: 12, color: tone === "error" ? "var(--color-error-text)" : "var(--color-text-secondary)" }
+}, text);
+function ProjectSelect({ node, canvasId }) {
+  const { setParam } = useParamHelpers(canvasId, node.id, node.pins);
+  const teams = useTeams();
+  if (teams.loading) return note("Loading your Scenario teams...");
+  if (teams.error) return note(teams.error, "error");
+  return h(CustomSelect, {
+    value: node.params?.projectId ?? "",
+    options: teams.options,
+    "aria-label": "Scenario team and project",
+    onChange: (projectId) => {
+      setParam("projectId", projectId);
+      storeProject(projectId);
     }
-  };
-}
-for (const kind of KINDS) {
-  const pins = [pin("prompt", "text", "input")];
-  if (kind.output !== "audio") pins.push(pin("image", "image", "input"));
-  pins.push(pin("result", kind.output, "output"));
-  registerNodeKind({
-    kind: kind.kind,
-    meta: { label: kind.label, color: "#ff7a45", category: "Generate", description: kind.description },
-    factory: (position = { x: 0, y: 0 }) => baseNode(kind.kind, kind.label, position, pins.map((p) => ({ ...p })), {
-      projectId: rememberedProject(),
-      modelId: "",
-      prompt: ""
-    }),
-    traits: { canvasPlacement: true, isGeneration: true, inlineControls: makeFace(kind), inlineControlsHeight: 30 },
-    editor: makeEditor(kind),
-    adapter: makeAdapter(kind)
   });
 }
+function ProjectFace({ node, canvasId }) {
+  const teams = useTeams();
+  const title = teams.options ? projectTitle(teams.options, node.params?.projectId) : "";
+  return h(
+    "div",
+    { style: { display: "flex", flexDirection: "column", gap: 6, padding: "6px 8px" } },
+    title ? h("div", { style: { fontSize: 12, color: "var(--color-text-secondary)" } }, title) : null,
+    h(ProjectSelect, { node, canvasId })
+  );
+}
+function ProjectEditor({ node, canvasId }) {
+  return h(
+    "div",
+    null,
+    h("div", { style: sectionHeaderStyle }, "Scenario Project"),
+    h(ParamRow, { label: "Project", paramKey: "projectId" }, h(ProjectSelect, { node, canvasId }))
+  );
+}
+registerNodeKind({
+  kind: KIND,
+  meta: {
+    label: "Scenario Project",
+    color: "#ff7a45",
+    category: "Input",
+    description: "The Scenario team and project that Scenario models work in."
+  },
+  factory: (position = { x: 0, y: 0 }) => baseNode(
+    KIND,
+    "Scenario Project",
+    position,
+    [pin("projectId", "text", "output")],
+    { projectId: storedProject() }
+  ),
+  traits: { canvasPlacement: true, inlineControls: ProjectFace, inlineControlsHeight: 64 },
+  editor: ProjectEditor,
+  adapter: {
+    handles: [KIND],
+    run: async ({ node }) => {
+      const projectId = String(node.params?.projectId ?? "");
+      if (!projectId) throw new Error("Pick your Scenario team and project on the card.");
+      return { outputValues: { projectId } };
+    }
+  }
+});
 loadSignal?.addEventListener?.("abort", () => {
-  catalog = void 0;
-  modelDetails.clear();
-  uploads.clear();
+  teamsList = void 0;
 });
