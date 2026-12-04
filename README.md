@@ -1,1 +1,70 @@
-# unreal-canvas
+# Scenario for Unreal Canvas
+
+Scenario's image, video, 3D and audio models in Unreal Canvas, the canvas Epic
+ships with Unreal Engine 5.9, signed in with your Scenario account. It needs
+Unreal Canvas 0.24.0 or later.
+
+## Install
+
+1. In Unreal Canvas, open *Settings ▸ Extensions ▸ Install ▾ ▸ From a git
+   repository*.
+2. Enter `https://github.com/scenario-labs/unreal-canvas` and install. Leave
+   the tag empty to get the newest release.
+3. Allow the extension when Unreal Canvas asks.
+4. In *Settings ▸ Model providers*, press *Sign in* on *Scenario account*.
+   Your browser opens Scenario's sign-in page. There is no API key to paste.
+5. Open the Scenario panel from the left rail and sign in there too: a panel
+   cannot use the app's sign-in yet.
+
+*Check for updates* in *Settings ▸ Extensions* finds newer releases.
+
+## What it adds
+
+- **Scenario models in the Model menu.** Fourteen models, under
+  *Extension: Scenario* in the toolshelf and in every generator card:
+  - images, with reference pictures: GPT Image 2.5 Flare and Sunburst,
+    Gemini 3.1, Seedream 5.0 Pro, Scenario Skybox GPT;
+  - video, with start and end frames: P-Video 2 Pro, Gemini Omni 1.1 Flash,
+    Seedance 2.5;
+  - 3D: Meshy 7.1 and Tripo P2 from text, Hunyuan 3D 3.1 Pro and Tripo 3.1
+    from a picture;
+  - audio: ElevenLabs Sound Effects 2 and Music 2.5.
+
+  They run on your Scenario account. Unreal Canvas makes the calls, keeps the
+  sign-in in your system's credential store and asks before a run spends.
+- **The Scenario panel** (left rail, and a button in the top bar):
+  - your Scenario library, searchable by text and kind; *Add to canvas*
+    brings assets in as cards;
+  - *Send to Scenario* on a card's right-click menu, on a selection and in
+    the Viewer;
+  - the credits left, with a link to Scenario's plans;
+  - the team and project the panel works in.
+- **Tools for agents**: `search-library`, `add-to-canvas`,
+  `send-to-scenario` and `credits`. The in-app assistant, Claude Code, Codex
+  and MCP clients can reach your Scenario library through them. None of them
+  spends credits.
+
+## Files
+
+| Path | What |
+| --- | --- |
+| `extension.json` | The manifest: capabilities with their reasons, outbound hosts, panel, commands, menus, agent tools |
+| `schemas/auth/account.json` | The Scenario sign-in (OAuth authorization code with PKCE, public client, port 38919) |
+| `schemas/providers/scenario.json` | The provider the models list under |
+| `schemas/media/upload.json` | How a card's input reaches Scenario: an upload, whose asset id goes in the request |
+| `schemas/media-out/*.json` | How a result becomes a file: the job's asset, then its download |
+| `schemas/services/*.json` | One file per model |
+| `panel/` | The Scenario panel |
+| `skills/`, `help/` | A skill and a help page the assistant can look up |
+
+`panel/unrealcanvas-bridge.js` is Unreal Canvas's bridge script, which every
+extension page loads. It is Epic's file, copied unchanged from Unreal Canvas,
+and this repository's license does not cover it.
+
+## Support
+
+[help.scenario.com](https://help.scenario.com)
+
+## License
+
+MIT, see [LICENSE](LICENSE), except `panel/unrealcanvas-bridge.js`.
