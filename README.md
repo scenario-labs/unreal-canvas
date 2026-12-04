@@ -45,10 +45,8 @@ install [Git](https://git-scm.com/downloads) first if you don't have it.
   They run on your Scenario account. Unreal Canvas makes the calls, keeps the
   sign-in in your system's credential store and asks before a run spends.
 - **The Scenario Project card** (*Insert ▸ Scenario Project*): pick the
-  Scenario team and project your Scenario models work in. When the project
-  has models of its own (trained LoRAs, compositions), a second list picks
-  between Scenario's models and one of them. Generation stays Unreal Canvas's
-  own: its prompt bar, its Model menu and its cards.
+  Scenario team and project your Scenario models work in. Generation stays
+  Unreal Canvas's own: its prompt bar, its Model menu and its cards.
 - **The Scenario panel** (left rail, and a button in the top bar):
   - your Scenario library, searchable by text and kind; *Add to canvas*
     brings assets in as cards;
