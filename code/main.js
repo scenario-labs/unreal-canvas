@@ -8587,12 +8587,21 @@ function projectTitle(options, projectId) {
   if (!projectId) return "Pick your Scenario team and project";
   return options.find((o) => o.value === projectId)?.title ?? "That project is no longer available: pick another";
 }
+var KIND_LABELS = { lora: "LoRA", composition: "Composition" };
+function trainedOptions(models) {
+  const own = (models ?? []).filter((m) => m.status === "trained" && m.privacy !== "public" && m.type !== "elevenlabs-voice").map((m) => {
+    const kind = String(m.type ?? "").split("-").pop();
+    return { value: m.id, label: m.name ?? m.id, group: "This project's models", detail: KIND_LABELS[kind] ?? "Custom" };
+  }).sort((a, b) => a.label.localeCompare(b.label));
+  return own.length ? [{ value: "", label: "Scenario models" }, ...own] : [];
+}
 
 // code-src/main.mjs
 var SIGN_IN = "scenario.canvas.account";
 var API = "https://api.cloud.scenario.com/v1";
 var KIND = "scenario.project";
 var STORED_PROJECT_KEY = "scenario.canvas.projectId";
+var STORED_MODEL_KEY = "scenario.canvas.trainedModelId";
 async function viaCanvas(url, init = {}) {
   const target = String(typeof url === "string" ? url : url.url ?? url);
   const headers = new Headers(init.headers);
@@ -8621,16 +8630,29 @@ function loadTeams() {
   });
   return teamsList;
 }
-function storedProject() {
+var ownModels = /* @__PURE__ */ new Map();
+function loadOwnModels(projectId) {
+  if (!ownModels.has(projectId)) {
+    const promise = (async () => {
+      const models = [];
+      for await (const model of scenario.models.list({ projectId, privacy: "private", status: "trained", pageSize: 100 })) models.push(model);
+      return models;
+    })();
+    promise.catch(() => ownModels.delete(projectId));
+    ownModels.set(projectId, promise);
+  }
+  return ownModels.get(projectId);
+}
+function stored(key) {
   try {
-    return globalThis.localStorage?.getItem(STORED_PROJECT_KEY) ?? "";
+    return globalThis.localStorage?.getItem(key) ?? "";
   } catch {
     return "";
   }
 }
-function storeProject(projectId) {
+function store(key, value) {
   try {
-    globalThis.localStorage?.setItem(STORED_PROJECT_KEY, projectId);
+    globalThis.localStorage?.setItem(key, value);
   } catch {
   }
 }
@@ -8662,26 +8684,61 @@ function ProjectSelect({ node, canvasId }) {
     "aria-label": "Scenario team and project",
     onChange: (projectId) => {
       setParam("projectId", projectId);
-      storeProject(projectId);
+      setParam("trainedModelId", "");
+      store(STORED_PROJECT_KEY, projectId);
+      store(STORED_MODEL_KEY, "");
+    }
+  });
+}
+function useOwnModels(projectId) {
+  const [state, setState] = useState({ options: [] });
+  useEffect(() => {
+    let live = true;
+    setState({ options: [] });
+    if (projectId) {
+      loadOwnModels(projectId).then(
+        (models) => live && setState({ options: trainedOptions(models) }),
+        () => live && setState({ options: [] })
+      );
+    }
+    return () => {
+      live = false;
+    };
+  }, [projectId]);
+  return state.options;
+}
+function ModelSelect({ node, canvasId, options }) {
+  const { setParam } = useParamHelpers(canvasId, node.id, node.pins);
+  return h(CustomSelect, {
+    value: node.params?.trainedModelId ?? "",
+    "aria-label": "Scenario models or one of the project's own",
+    options: options.map((o) => ({ value: o.value, label: o.detail ? `${o.label} (${o.detail})` : o.label, group: o.group })),
+    onChange: (modelId) => {
+      setParam("trainedModelId", modelId);
+      store(STORED_MODEL_KEY, modelId);
     }
   });
 }
 function ProjectFace({ node, canvasId }) {
   const teams = useTeams();
+  const models = useOwnModels(node.params?.projectId);
   const title = teams.options ? projectTitle(teams.options, node.params?.projectId) : "";
   return h(
     "div",
     { style: { display: "flex", flexDirection: "column", gap: 6, padding: "6px 8px" } },
     title ? h("div", { style: { fontSize: 12, color: "var(--color-text-secondary)" } }, title) : null,
-    h(ProjectSelect, { node, canvasId })
+    h(ProjectSelect, { node, canvasId }),
+    models.length ? h(ModelSelect, { node, canvasId, options: models }) : null
   );
 }
 function ProjectEditor({ node, canvasId }) {
+  const models = useOwnModels(node.params?.projectId);
   return h(
     "div",
     null,
     h("div", { style: sectionHeaderStyle }, "Scenario Project"),
-    h(ParamRow, { label: "Project", paramKey: "projectId" }, h(ProjectSelect, { node, canvasId }))
+    h(ParamRow, { label: "Project", paramKey: "projectId" }, h(ProjectSelect, { node, canvasId })),
+    models.length ? h(ParamRow, { label: "Model", paramKey: "trainedModelId" }, h(ModelSelect, { node, canvasId, options: models })) : null
   );
 }
 registerNodeKind({
@@ -8690,26 +8747,27 @@ registerNodeKind({
     label: "Scenario Project",
     color: "#ff7a45",
     category: "Input",
-    description: "The Scenario team and project that Scenario models work in."
+    description: "The Scenario team and project that Scenario models work in, and one of the project's own models if it has any."
   },
   factory: (position = { x: 0, y: 0 }) => baseNode(
     KIND,
     "Scenario Project",
     position,
-    [pin("projectId", "text", "output")],
-    { projectId: storedProject() }
+    [pin("projectId", "text", "output"), pin("trainedModelId", "text", "output")],
+    { projectId: stored(STORED_PROJECT_KEY), trainedModelId: stored(STORED_MODEL_KEY) }
   ),
-  traits: { canvasPlacement: true, inlineControls: ProjectFace, inlineControlsHeight: 64 },
+  traits: { canvasPlacement: true, inlineControls: ProjectFace, inlineControlsHeight: 96 },
   editor: ProjectEditor,
   adapter: {
     handles: [KIND],
     run: async ({ node }) => {
       const projectId = String(node.params?.projectId ?? "");
       if (!projectId) throw new Error("Pick your Scenario team and project on the card.");
-      return { outputValues: { projectId } };
+      return { outputValues: { projectId, trainedModelId: String(node.params?.trainedModelId ?? "") } };
     }
   }
 });
 loadSignal?.addEventListener?.("abort", () => {
   teamsList = void 0;
+  ownModels.clear();
 });
