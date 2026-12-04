@@ -14,13 +14,14 @@ import {
 } from "@merlin/plugin-api";
 import Scenario from "@scenario-labs/sdk";
 
-import { projectOptions, projectTitle } from "./cards.mjs";
+import { projectOptions, projectTitle, trainedOptions } from "./cards.mjs";
 
 /** The extension's sign-in (schemas/auth/account.json), which lists the API in its proxyOrigins. */
 const SIGN_IN = "scenario.canvas.account";
 const API = "https://api.cloud.scenario.com/v1";
 const KIND = "scenario.project";
 const STORED_PROJECT_KEY = "scenario.canvas.projectId";
+const STORED_MODEL_KEY = "scenario.canvas.trainedModelId";
 
 /** The SDK's fetch: every request goes through Unreal Canvas, which attaches the sign-in. */
 async function viaCanvas(url, init = {}) {
@@ -54,13 +55,28 @@ function loadTeams() {
   return teamsList;
 }
 
-/** The project picked last, kept in Unreal Canvas's storage for the next card and the next session. */
-function storedProject() {
-  try { return globalThis.localStorage?.getItem(STORED_PROJECT_KEY) ?? ""; } catch { return ""; }
+// A project's own models, read once per load and project.
+const ownModels = new Map();
+function loadOwnModels(projectId) {
+  if (!ownModels.has(projectId)) {
+    const promise = (async () => {
+      const models = [];
+      for await (const model of scenario.models.list({ projectId, privacy: "private", status: "trained", pageSize: 100 })) models.push(model);
+      return models;
+    })();
+    promise.catch(() => ownModels.delete(projectId));
+    ownModels.set(projectId, promise);
+  }
+  return ownModels.get(projectId);
 }
 
-function storeProject(projectId) {
-  try { globalThis.localStorage?.setItem(STORED_PROJECT_KEY, projectId); } catch { /* the stored pick stays as it was */ }
+/** The picks made last, kept in Unreal Canvas's storage for the next card and the next session. */
+function stored(key) {
+  try { return globalThis.localStorage?.getItem(key) ?? ""; } catch { return ""; }
+}
+
+function store(key, value) {
+  try { globalThis.localStorage?.setItem(key, value); } catch { /* the stored pick stays as it was */ }
 }
 
 function useTeams() {
@@ -87,44 +103,82 @@ function ProjectSelect({ node, canvasId }) {
   if (teams.error) return note(teams.error, "error");
   return h(CustomSelect, {
     value: node.params?.projectId ?? "", options: teams.options, "aria-label": "Scenario team and project",
-    onChange: (projectId) => { setParam("projectId", projectId); storeProject(projectId); },
+    onChange: (projectId) => {
+      setParam("projectId", projectId);
+      setParam("trainedModelId", "");
+      store(STORED_PROJECT_KEY, projectId);
+      store(STORED_MODEL_KEY, "");
+    },
   });
 }
 
-// The card's face: what is picked, and the list to pick from.
+function useOwnModels(projectId) {
+  const [state, setState] = useState({ options: [] });
+  useEffect(() => {
+    let live = true;
+    setState({ options: [] });
+    if (projectId) {
+      loadOwnModels(projectId).then(
+        (models) => live && setState({ options: trainedOptions(models) }),
+        () => live && setState({ options: [] }),
+      );
+    }
+    return () => { live = false; };
+  }, [projectId]);
+  return state.options;
+}
+
+// Shown only when the picked project has models of its own.
+function ModelSelect({ node, canvasId, options }) {
+  const { setParam } = useParamHelpers(canvasId, node.id, node.pins);
+  return h(CustomSelect, {
+    value: node.params?.trainedModelId ?? "", "aria-label": "Scenario models or one of the project's own",
+    options: options.map((o) => ({ value: o.value, label: o.detail ? `${o.label} (${o.detail})` : o.label, group: o.group })),
+    onChange: (modelId) => { setParam("trainedModelId", modelId); store(STORED_MODEL_KEY, modelId); },
+  });
+}
+
+// The card's face: what is picked, and the lists to pick from.
 function ProjectFace({ node, canvasId }) {
   const teams = useTeams();
+  const models = useOwnModels(node.params?.projectId);
   const title = teams.options ? projectTitle(teams.options, node.params?.projectId) : "";
   return h("div", { style: { display: "flex", flexDirection: "column", gap: 6, padding: "6px 8px" } },
     title ? h("div", { style: { fontSize: 12, color: "var(--color-text-secondary)" } }, title) : null,
-    h(ProjectSelect, { node, canvasId }));
+    h(ProjectSelect, { node, canvasId }),
+    models.length ? h(ModelSelect, { node, canvasId, options: models }) : null);
 }
 
 // Its section in the Inspector.
 function ProjectEditor({ node, canvasId }) {
+  const models = useOwnModels(node.params?.projectId);
   return h("div", null,
     h("div", { style: sectionHeaderStyle }, "Scenario Project"),
-    h(ParamRow, { label: "Project", paramKey: "projectId" }, h(ProjectSelect, { node, canvasId })));
+    h(ParamRow, { label: "Project", paramKey: "projectId" }, h(ProjectSelect, { node, canvasId })),
+    models.length
+      ? h(ParamRow, { label: "Model", paramKey: "trainedModelId" }, h(ModelSelect, { node, canvasId, options: models }))
+      : null);
 }
 
 registerNodeKind({
   kind: KIND,
   meta: {
     label: "Scenario Project", color: "#ff7a45", category: "Input",
-    description: "The Scenario team and project that Scenario models work in.",
+    description: "The Scenario team and project that Scenario models work in, and one of the project's own models if it has any.",
   },
   factory: (position = { x: 0, y: 0 }) => baseNode(KIND, "Scenario Project", position,
-    [pin("projectId", "text", "output")], { projectId: storedProject() }),
-  traits: { canvasPlacement: true, inlineControls: ProjectFace, inlineControlsHeight: 64 },
+    [pin("projectId", "text", "output"), pin("trainedModelId", "text", "output")],
+    { projectId: stored(STORED_PROJECT_KEY), trainedModelId: stored(STORED_MODEL_KEY) }),
+  traits: { canvasPlacement: true, inlineControls: ProjectFace, inlineControlsHeight: 96 },
   editor: ProjectEditor,
   adapter: {
     handles: [KIND],
     run: async ({ node }) => {
       const projectId = String(node.params?.projectId ?? "");
       if (!projectId) throw new Error("Pick your Scenario team and project on the card.");
-      return { outputValues: { projectId } };
+      return { outputValues: { projectId, trainedModelId: String(node.params?.trainedModelId ?? "") } };
     },
   },
 });
 
-loadSignal?.addEventListener?.("abort", () => { teamsList = undefined; });
+loadSignal?.addEventListener?.("abort", () => { teamsList = undefined; ownModels.clear(); });
