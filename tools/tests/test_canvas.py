@@ -12,12 +12,32 @@ sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent.parent))
 import canvas  # noqa: E402
 
 
+SAMPLE = "schemas/services/sample.json"
+SAMPLE_SERVICE = {
+    "kind": "service", "id": "scenario.canvas.sample", "label": "Sample", "category": "image-generator",
+    "capabilities": ["txt2img"], "auth": "scenario.canvas.account", "provider": "scenario",
+    "outputMediaRequirements": {"image": "provider-asset-id:scenario-basic"},
+    "transport": {
+        "kind": "rest-poll",
+        "submit": {"url": "https://api.cloud.scenario.com/v1/generate/custom/model_sample", "method": "POST",
+                   "body": {"prompt": "{{params.prompt}}"}},
+        "poll": {"url": "https://api.cloud.scenario.com/v1/jobs/{{submit.job.jobId}}", "intervalMs": 3000,
+                 "terminalSuccess": "job.status == 'success'", "terminalFailure": "job.status == 'failure'"},
+        "outputs": {"image": "job.metadata.assetIds.0"},
+    },
+    "version": 1,
+}
+
+
 class CanvasPackageTest(unittest.TestCase):
     def setUp(self):
         self.tmp = pathlib.Path(tempfile.mkdtemp())
         self.addCleanup(shutil.rmtree, self.tmp)
         self.package = self.tmp / "scenario.canvas"
         shutil.copytree(canvas.PACKAGE, self.package, ignore=canvas.development_files(canvas.PACKAGE))
+        # The package ships no model of its own (the catalog brings them): one to test the rules on.
+        (self.package / "schemas" / "services").mkdir(parents=True, exist_ok=True)
+        (self.package / SAMPLE).write_text(json.dumps(SAMPLE_SERVICE, indent=2), encoding="utf-8")
 
     def edit(self, relative, change):
         path = self.package / relative
@@ -33,16 +53,16 @@ class CanvasPackageTest(unittest.TestCase):
 
     def test_ids_must_sit_under_the_extension_id(self):
         self.edit("extension.json", lambda d: d.pop("schemas"))  # an extension's rules
-        self.edit("schemas/services/gpt-image-2-5-flare.json", lambda d: d.update(id="gpt-image"))
+        self.edit(SAMPLE, lambda d: d.update(id="gpt-image"))
         self.assertIn("must start with 'scenario.canvas.'", self.problems())
 
     def test_a_service_may_only_name_the_extension_own_sign_in(self):
         self.edit("extension.json", lambda d: d.pop("schemas"))  # an extension's rules
-        self.edit("schemas/services/tripo-p2.json", lambda d: d.update(auth="fal-key"))
+        self.edit(SAMPLE, lambda d: d.update(auth="fal-key"))
         self.assertIn("names sign-in 'fal-key'", self.problems())
 
     def test_every_output_format_needs_a_download(self):
-        self.edit("schemas/services/meshy-7-1.json", lambda d: d.update(outputMediaRequirements={"mesh": "scenario-asset:usd"}))
+        self.edit(SAMPLE, lambda d: d.update(outputMediaRequirements={"mesh": "scenario-asset:usd"}))
         self.assertIn("no schemas/media-out file", self.problems())
 
     def test_a_sign_in_never_holds_a_secret(self):
@@ -50,7 +70,7 @@ class CanvasPackageTest(unittest.TestCase):
         self.assertIn("never holds a client secret", self.problems())
 
     def test_an_installed_copy_may_not_call_this_computer(self):
-        self.edit("schemas/services/skybox-gpt.json", lambda d: d["transport"]["submit"].update(url="http://127.0.0.1:8188/run"))
+        self.edit(SAMPLE, lambda d: d["transport"]["submit"].update(url="http://127.0.0.1:8188/run"))
         self.assertIn("address on this computer", self.problems())
 
     def test_at_most_eight_outbound_hosts(self):
@@ -61,14 +81,6 @@ class CanvasPackageTest(unittest.TestCase):
         self.edit("extension.json", lambda d: d["contributions"]["menus"]["app.toolbar"].append({"command": "nope"}))
         self.assertIn("names command 'nope'", self.problems())
 
-    def test_the_models_tab_follows_the_services(self):
-        self.edit("schemas/services/seedance-2-5.json", lambda d: d.update(label="Seedance 2.6"))
-        self.assertIn("panel/models.json: out of step", self.problems())
-        canvas.write_models(self.package)
-        self.assertEqual(canvas.check(self.package), [])
-        rows = json.loads((self.package / "panel" / "models.json").read_text(encoding="utf-8"))
-        self.assertIn({"label": "Seedance 2.6", "category": "video-generator", "model": "model_bytedance-seedance-2-5"}, rows)
-
     def test_a_build_keeps_the_bridge_and_can_point_at_another_environment(self):
         env = {"api": "https://api.test.example.com/v1", "issuer": "https://id.test.example.com", "clientId": "client-test",
                "app": "https://app.test.example.com", "hosts": ["*.test.example.com"]}
@@ -77,9 +89,12 @@ class CanvasPackageTest(unittest.TestCase):
         account = json.loads((out / "schemas" / "auth" / "account.json").read_text(encoding="utf-8"))
         self.assertEqual(account["oauth"]["clientId"], "client-test")
         self.assertEqual(account["oauth"]["discoveryUrl"], "https://id.test.example.com/.well-known/oauth-authorization-server")
-        service = (out / "schemas" / "services" / "gpt-image-2-5-flare.json").read_text(encoding="utf-8")
+        service = (out / SAMPLE).read_text(encoding="utf-8")
         self.assertIn("https://api.test.example.com/v1/generate/custom/", service)
         self.assertNotIn("api.cloud.scenario.com", service)
+        card = (out / "code" / "main.js").read_text(encoding="utf-8")
+        self.assertIn("https://api.test.example.com/v1", card)
+        self.assertNotIn("api.cloud.scenario.com", card)
         config = (out / "panel" / "config.js").read_text(encoding="utf-8")
         self.assertIn("clientId: 'client-test'", config)
         self.assertIn("app: 'https://app.test.example.com'", config)

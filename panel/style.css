@@ -41,9 +41,6 @@ button.link { padding: 0; border: 0; background: none; color: var(--accent); cur
 .code { margin: 8px 0 10px; padding: 10px; border-radius: 8px; border: 1px dashed var(--line); background: var(--bg-deep); font: 600 20px/1 ui-monospace, Menlo, Consolas, monospace; letter-spacing: 0.12em; text-align: center; user-select: all; }
 #code-box { display: grid; gap: 8px; margin-top: 10px; }
 
-.tabs { display: flex; gap: 2px; margin-bottom: 10px; border-bottom: 1px solid var(--line); }
-.tabs button { padding: 6px 10px; border: 0; border-bottom: 2px solid transparent; background: none; color: var(--text-2); cursor: pointer; }
-.tabs button[aria-selected="true"] { color: var(--text); border-bottom-color: var(--accent); }
 
 #search { width: 100%; padding: 6px 9px; border-radius: 6px; border: 1px solid var(--line); background: var(--bg-deep); }
 .kinds { display: flex; flex-wrap: wrap; gap: 4px; margin: 8px 0; }

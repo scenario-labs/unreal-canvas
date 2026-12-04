@@ -37,11 +37,6 @@
 </section>
 
 <section id="signed-in" hidden>
-  <nav class="tabs" role="tablist">
-    <button type="button" role="tab" data-tab="library" aria-selected="true">Library</button>
-    <button type="button" role="tab" data-tab="models" aria-selected="false">Models</button>
-  </nav>
-
   <div id="tab-library" class="tab">
     <form id="search-form" autocomplete="off">
       <input id="search" type="search" placeholder="Search your Scenario library">
@@ -60,12 +55,6 @@
       <button id="add" type="button" class="primary" disabled>Add to canvas</button>
       <button id="send" type="button" class="secondary" title="Upload the cards selected on the canvas to your Scenario library">Send selection to Scenario</button>
     </footer>
-  </div>
-
-  <div id="tab-models" class="tab" hidden>
-    <p class="muted">Pick these in the <b>Model</b> menu of the toolshelf or of a generator card, under <b>Extension: Scenario</b>. Runs are billed to your current Scenario team.</p>
-    <div id="models"></div>
-    <button id="all-models" type="button" class="link">Browse every Scenario model</button>
   </div>
 </section>
 

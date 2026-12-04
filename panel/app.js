@@ -239,16 +239,6 @@
     $('menu-button').setAttribute('aria-expanded', String(open));
   });
 
-  // Tabs ----------------------------------------------------------------------
-
-  function showTab(name) {
-    document.querySelectorAll('.tabs [data-tab]').forEach((tab) => tab.setAttribute('aria-selected', String(tab.dataset.tab === name)));
-    $('tab-library').hidden = name !== 'library';
-    $('tab-models').hidden = name !== 'models';
-    if (name === 'models') loadModels();
-  }
-  document.querySelectorAll('.tabs [data-tab]').forEach((tab) => tab.addEventListener('click', () => showTab(tab.dataset.tab)));
-
   // Library -------------------------------------------------------------------
 
   const thumbs = new Map();
@@ -454,47 +444,6 @@
     } catch (error) {
       say(explain(error), 'error');
     }
-  });
-
-  // Models --------------------------------------------------------------------
-
-  let models = null;
-  const CATEGORY_LABELS = {
-    'image-generator': 'Images',
-    'video-generator': 'Video',
-    'mesh-generator': '3D',
-    'audio-generator': 'Audio',
-  };
-
-  async function loadModels() {
-    if (models) return;
-    try {
-      models = await (await fetch('models.json')).json();
-    } catch (error) {
-      models = [];
-    }
-    const groups = new Map();
-    models.forEach((m) => {
-      if (!groups.has(m.category)) groups.set(m.category, []);
-      groups.get(m.category).push(m);
-    });
-    const parts = [];
-    groups.forEach((list, category) => {
-      const head = document.createElement('h2');
-      head.textContent = CATEGORY_LABELS[category] || category;
-      const rows = document.createElement('ul');
-      list.forEach((m) => {
-        const row = document.createElement('li');
-        row.textContent = m.label;
-        rows.append(row);
-      });
-      parts.push(head, rows);
-    });
-    $('models').replaceChildren(...parts);
-  }
-
-  $('all-models').addEventListener('click', () => {
-    call('ui', 'openExternal', { url: config.app + '/models' }).catch((error) => say(explain(error), 'error'));
   });
 
   // Commands of extension.json, and tools agents call -------------------------

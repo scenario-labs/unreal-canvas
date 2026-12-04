@@ -11,14 +11,9 @@ The Scenario extension brings Scenario's models and the user's Scenario library 
 
 ## Models
 
-Under *Extension: Scenario* in the Model menu of the toolshelf and of every generator card:
+Every public Scenario model: in the Model menu of the toolshelf or of a generator card, *Browse models…* lists Scenario's catalog live, by kind (images, video, 3D, audio, rigging). One pick adds a model to the Model menu, and it runs on the Scenario sign-in. Unreal Canvas's own pre-added Scenario models use a Scenario API key instead.
 
-- images: GPT Image 2.5 Flare and Sunburst, Gemini 3.1, Seedream 5.0 Pro, Scenario Skybox GPT;
-- video: P-Video 2 Pro, Gemini Omni 1.1 Flash, Seedance 2.5;
-- 3D: Meshy 7.1 and Tripo P2 from text, Hunyuan 3D 3.1 Pro and Tripo 3.1 from a picture;
-- audio: ElevenLabs Sound Effects 2 and Music 2.5.
-
-A run spends the credits of the user's current Scenario team, and lands in its default project's library.
+The Scenario Project card (*Insert ▸ Scenario Project*) is where the user picks their Scenario team and project. Sending that pick with each run needs a change in Unreal Canvas: until then a run spends the credits of the user's first Scenario team and lands in its default project.
 
 ## Library
 
