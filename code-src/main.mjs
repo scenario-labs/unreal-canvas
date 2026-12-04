@@ -9,7 +9,7 @@
 
 import { createElement as h, useEffect, useState } from "react";
 import {
-  registerNodeKind, baseNode, pin, getPlatform, loadSignal, useCanvasStore,
+  registerNodeKind, baseNode, pin, getPlatform, loadSignal, useCanvasStore, useShallow,
   ParamRow, CustomSelect, CheckboxParamInput, NumericParamInput, useParamHelpers, sectionHeaderStyle, inputStyle,
 } from "@merlin/plugin-api";
 import Scenario from "@scenario-labs/sdk";
@@ -140,9 +140,11 @@ function makeEditor(kind) {
     );
     const [price, setPrice] = useState("");
     const [search, setSearch] = useState("");
-    // Pictures come from the canvas open in the tab: once a card has a result, its Inspector edits
-    // a copy on a canvas of its own, which `canvas` is then.
-    const shown = useCanvasStore((s) => (s.activeCanvasId ? s.canvases[s.activeCanvasId] : undefined));
+    // Pictures come from the canvas that holds the card (a stack has a canvas of its own) and the
+    // one open in the tab: once a card has a result, its Inspector edits a copy on a canvas of its
+    // own, which `canvas` is then.
+    const shown = useCanvasStore(useShallow((s) => Object.values(s.canvases).filter(
+      (c) => c.id === s.activeCanvasId || c.nodes.some((n) => n.id === node.id))));
 
     if (lists.loading) return note("Loading your Scenario teams and models...");
     if (lists.error) return note(lists.error, "error");
@@ -152,7 +154,7 @@ function makeEditor(kind) {
     if (chosen && !models.some((m) => m.value === chosen.id)) models.unshift({ value: chosen.id, label: chosen.name ?? chosen.id });
     const fields = model.value ? fieldsFor(model.value) : [];
     const takesPicture = Boolean(model.value && pictureInput(model.value));
-    const pictures = [{ value: "", label: "None" }, ...pictureCards(shown ?? canvas, node.id)];
+    const pictures = [{ value: "", label: "None" }, ...pictureCards(shown.length ? shown : canvas, node.id)];
 
     const checkPrice = async () => {
       setPrice("Checking...");
