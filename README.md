@@ -6,14 +6,19 @@ Unreal Canvas 0.24.0 or later.
 
 ## Install
 
+Unreal Canvas installs from a git repository with your computer's git, so
+install [Git](https://git-scm.com/downloads) first if you don't have it.
+
 1. In Unreal Canvas, open *Settings ▸ Extensions ▸ Install ▾ ▸ From a git
    repository*.
 2. Enter `https://github.com/scenario-labs/unreal-canvas` and install. Leave
    the tag empty to get the newest release.
-3. Allow the extension when Unreal Canvas asks.
-4. In *Settings ▸ Model providers*, press *Sign in* on *Scenario account*.
-   Your browser opens Scenario's sign-in page. There is no API key to paste.
-5. Open the Scenario panel from the left rail and sign in there too: a panel
+3. Press *Allow* on the Scenario row.
+4. In *Settings ▸ Model providers*, press *Restart Unreal Canvas* on
+   *Scenario account*: a sign-in added while the app runs needs one restart.
+5. Press *Sign in* on *Scenario account*. Your browser opens Scenario's
+   sign-in page. There is no API key to paste.
+6. Open the Scenario panel from the left rail and sign in there too: a panel
    cannot use the app's sign-in yet.
 
 *Check for updates* in *Settings ▸ Extensions* finds newer releases.
