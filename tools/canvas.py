@@ -37,7 +37,10 @@ PACKAGE = ROOT
 BRIDGE = "panel/unrealcanvas-bridge.js"
 # This repository's own files, which a build leaves out of the package. Dot
 # paths go too: Unreal Canvas leaves them out of a release.
-DEVELOPMENT = {"tools", "docs", "AGENTS.md", "CLAUDE.md", "__pycache__", "node_modules"}
+DEVELOPMENT = {
+    "tools", "docs", "AGENTS.md", "CLAUDE.md", "__pycache__", "node_modules",
+    "code-src", "package.json", "package-lock.json",
+}
 
 PROD_API = "https://api.cloud.scenario.com/v1"
 PROD_ISSUER = "https://clerk.scenario.com"
@@ -140,6 +143,14 @@ def check(package=PACKAGE):
     for key in ("name", "description"):
         if not manifest.get(key):
             problems.append(f"{where}: {key} is missing")
+    app_code = manifest.get("appCode")
+    if app_code:
+        if not (package / str(app_code.get("entry", ""))).is_file():
+            problems.append(f"{where}: appCode entry {app_code.get('entry')} is not in the package (run: npm run build)")
+        if app_code.get("apiVersion") != 1:
+            problems.append(f"{where}: appCode apiVersion must be 1")
+        if not manifest.get("namespaces"):
+            problems.append(f"{where}: appCode needs namespaces, or none of its card types register")
     icon = manifest.get("icon")
     if icon and not (package / icon).is_file():
         problems.append(f"{where}: icon {icon} is not in the package")
