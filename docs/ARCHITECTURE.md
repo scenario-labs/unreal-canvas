@@ -115,14 +115,9 @@ and every Scenario model runs through this extension's provider request
 - The Scenario Project card (`appCode`, `code/main.js`, *Insert ▸ Scenario
   Project*) lists the user's teams and projects and keeps the pick in Unreal
   Canvas's storage, for the next card and the next session.
-- When the project has models of its own, a second list picks between
-  Scenario's models and one of them. A trained model (LoRA, composition) runs
-  on its base model: the request goes to the base model with `loras: [id]` or
-  `modelId`.
-- The provider request should then send `?projectId=` with the pick, and the
-  trained model in the body. Unreal Canvas's request templates read only
-  `params`, `inputs`, `model`, `submit`, `address` and `env`, and its catalog
-  reader writes the body, so neither is possible yet: question 7 below.
+- The provider request should then send `?projectId=` with the pick. Unreal
+  Canvas's request templates read only `params`, `inputs`, `model`, `submit`,
+  `address` and `env`, so they cannot read it yet: question 7 below.
 
 The card reads teams and projects through `@scenario-labs/sdk` with its
 `fetch` replaced: requests go through Unreal Canvas (`getPlatform().http.fetch`
@@ -161,7 +156,7 @@ services injected, so Node tests them without a browser.
 4. Could Epic's built-in Scenario provider sign in with our client, and *Add provider ▸ Scenario* offer *Sign in with Scenario* with the API key as fallback? Its routes and its catalog reader would then work without a key. Asked; open.
 5. Extensions have no review: the app enforces its rules (credentials, network, spending).
 6. Can a copy that comes with the installation, or one Epic's catalog installs by default, carry app code? `installByDefault` takes only versions that run no code, and the Scenario Project card is app code.
-7. Can a provider's request read values the extension stores (for example `{{settings.projectId}}`), in the URL and the body, so the team and project the card picks, and a trained model (sent to its base model as `loras: [id]`), go with every Scenario request?
+7. Can a provider's request template read a value the extension stores (for example `{{settings.projectId}}`), so the team and project the card picks is sent with every Scenario request?
 
 ## Later
 
