@@ -2,7 +2,7 @@
   "manifestVersion": 1,
   "id": "scenario.canvas",
   "name": "Scenario",
-  "version": "0.2.0",
+  "version": "0.2.1",
   "publisher": "Scenario",
   "description": "Every Scenario model in Unreal Canvas, signed in with your Scenario account: image, video, 3D, rigging and audio. With your Scenario library, credits and project.",
   "icon": "icon.svg",
