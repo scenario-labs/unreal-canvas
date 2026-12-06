@@ -136,6 +136,8 @@
     try {
       state.flow = await auth.start();
       $('user-code').textContent = state.flow.userCode;
+      // The app may not open a browser from a panel, so the address is always on screen.
+      $('verify-url').textContent = state.flow.verificationUri;
       $('code-box').hidden = false;
       $('sign-in').hidden = true;
       await openSignInPage();
