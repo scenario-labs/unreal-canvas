@@ -70,12 +70,10 @@ tools/, docs/               this repository's checks, build and notes (a build l
    - It signs in as the client "Scenario for Unreal Canvas", whose redirect is `http://127.0.0.1:38919/callback`. The development instance has a client of the same name, which staging builds use.
    - Unreal Canvas keeps the tokens in the system's credential store, renews them, and sends them as `Authorization: Bearer`.
    - The Scenario API takes these tokens as it takes the Unreal plugin's. Without a team or project, it bills the user's current team and its default project.
-2. **The panel** signs in on its own, with the OAuth device code flow.
-   - It has no way to borrow the app's session, so it keeps its own in the extension's storage.
-   - It is the same account and the same client. It needs one more click in the browser, and Clerk remembers the browser session.
-
-When Epic lets a panel make requests with its extension's own sign-in, the
-panel drops its device flow. That is the first question for Epic below.
+2. **The panel** reads with the app's sign-in from Unreal Canvas 1.3.0: `networking.readsWithSignIn` names it, and `unrealcanvas.net.fetch({ url, auth })` sends a GET with the token the page never sees. Teams, projects, credits and the library need nothing more.
+   - Writes (*Send to Scenario*, text search) are not reads, so for those the panel still signs in on its own, with the OAuth device code flow. It keeps that session in memory only, as Epic asks of extensions.
+   - On Unreal Canvas 0.24 the app sends no sign-in with a panel's reads: the panel signs in on its own for everything, and keeps that session in the extension's storage so it survives a restart.
+   - It is the same account and the same client either way. The panel tries one read with the app's sign-in when it opens, and uses whichever works.
 
 ### Models
 
@@ -151,7 +149,7 @@ services injected, so Node tests them without a browser.
 
 ## Questions for Epic
 
-1. Can a panel make requests with its own extension's sign-in? For example, `unrealcanvas.net.fetch({ auth: "<profile id>" })`. That would remove the panel's device-code sign-in and its token in plain JSON. Asked; open.
+1. Can a panel make requests with its own extension's sign-in? From 1.3.0, reads (GET to the API) can: `networking.readsWithSignIn` and `unrealcanvas.net.fetch({ url, auth })`. Uploads still need the panel's own sign-in.
 2. How does a new user get the extension? Today they type this repository's address. Epic may let the Scenario plugin for Unreal carry it; to be confirmed.
 3. `unrealcanvas-bridge.js` has no license header. Epic will either license it MIT or drop the requirement; until then this repository ships it unchanged, outside its own license.
 4. Could *Add provider ▸ Scenario* offer *Sign in with Scenario*, with the API key as fallback, and could Epic's own pre-added Scenario models (Nanobanana, GPT Image, Meshy…) use that sign-in? They keep the API-key profile (`scenario-basic`), so a user who only signed in cannot run them; the catalog's models already run on the sign-in. Asked; open.

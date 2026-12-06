@@ -102,6 +102,12 @@ class CanvasPackageTest(unittest.TestCase):
             self.assertIn("extension.json", zf.namelist())
             self.assertIn("panel/unrealcanvas-bridge.js", zf.namelist())
 
+    def test_reads_with_sign_in_must_name_a_sign_in_of_the_package(self):
+        manifest = json.loads((self.package / "extension.json").read_text(encoding="utf-8"))
+        manifest["networking"]["readsWithSignIn"] = ["someone.else"]
+        (self.package / "extension.json").write_text(json.dumps(manifest), encoding="utf-8")
+        self.assertIn("readsWithSignIn names someone.else", self.problems())
+
     def test_loading_as_a_plugin_allows_built_in_ids_and_order(self):
         self.assertIn('"id": "scenario"', (self.package / "schemas" / "providers" / "scenario.json").read_text(encoding="utf-8"))
         self.assertEqual(self.problems(), "")

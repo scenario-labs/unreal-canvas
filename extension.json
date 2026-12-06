@@ -46,12 +46,12 @@
     {
       "service": "unrealcanvas.net",
       "version": "^1",
-      "reason": "Sign in to Scenario, and download thumbnails and assets from your Scenario library"
+      "reason": "Read your Scenario teams, credits and library, sign in to Scenario, and download thumbnails and assets from your library"
     },
     {
       "service": "unrealcanvas.storage",
       "version": "^1",
-      "reason": "Keep the panel signed in to Scenario and remember your team and project"
+      "reason": "Remember your Scenario team and project"
     },
     {
       "service": "unrealcanvas.ui",
@@ -68,6 +68,9 @@
       "accounts.scenario.com",
       "app.scenario.com",
       "*.amazonaws.com"
+    ],
+    "readsWithSignIn": [
+      "scenario.canvas.account"
     ]
   },
   "contributions": {

@@ -20,8 +20,9 @@ install [Git](https://git-scm.com/downloads) first if you don't have it.
    *Scenario account*: a sign-in added while the app runs needs one restart.
 5. Press *Sign in* on *Scenario account*. Your browser opens Scenario's
    sign-in page. There is no API key to paste.
-6. Open the Scenario panel from the left rail and sign in there too: a panel
-   cannot use the app's sign-in yet.
+6. Open the Scenario panel from the left rail. From Unreal Canvas 1.3.0 it
+   shows your library with the sign-in above; sending cards to Scenario asks
+   the panel to sign in too. Before 1.3.0, sign in in the panel first.
 
 *Check for updates* in *Settings ▸ Extensions* finds newer releases.
 

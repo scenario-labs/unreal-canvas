@@ -127,6 +127,11 @@ def check(package=PACKAGE):
         if not capability.get("reason"):
             problems.append(f"{where}: capability {capability.get('service')} has no reason for the user to read")
 
+    # Unreal Canvas 1.3.0 sends the panel's reads with these sign-ins: each must be one of the package's.
+    auth_ids = {json.loads(path.read_text(encoding="utf-8")).get("id") for path in (package / "schemas" / "auth").glob("*.json")}
+    for sign_in in (manifest.get("networking") or {}).get("readsWithSignIn", []):
+        if sign_in not in auth_ids:
+            problems.append(f"{where}: networking.readsWithSignIn names {sign_in}, which no schemas/auth file declares")
     hosts = (manifest.get("networking") or {}).get("outboundHosts", [])
     if len(hosts) > MAX_HOSTS:
         problems.append(f"{where}: {len(hosts)} outbound hosts, at most {MAX_HOSTS}")

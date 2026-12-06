@@ -7,7 +7,7 @@ The Scenario extension brings Scenario's models and the user's Scenario library 
 ## Sign in
 
 - **Models**: in Settings ▸ Model providers, press *Sign in* on *Scenario account*. Unreal Canvas keeps the sign-in in the system's credential store and renews it. A sign-in added while the app runs needs a restart first.
-- **Scenario panel**: open it from the left rail and press *Sign in*. Enter the code on the Scenario page that opens. The panel signs in on its own.
+- **Scenario panel**: open it from the left rail. From Unreal Canvas 1.3.0 it reads the user's teams, credits and library with the sign-in above. Sending cards to Scenario and searching by text need the panel's own sign-in: press *Sign in* and enter the code on the Scenario page that opens. Before 1.3.0 the panel signs in on its own for everything.
 
 ## Models
 
