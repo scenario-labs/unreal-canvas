@@ -42,7 +42,7 @@ DEVELOPMENT = {
 PROD_API = "https://api.cloud.scenario.com/v1"
 PROD_ISSUER = "https://clerk.scenario.com"
 PROD_APP = "https://app.scenario.com"
-DISCOVERY = "/.well-known/oauth-authorization-server"
+DISCOVERY = "/.well-known/openid-configuration"
 
 ID_RE = re.compile(r"^[a-z][a-z0-9]*(-[a-z0-9]+)*\.[a-z0-9]+(-[a-z0-9]+)*$")
 CONTRIBUTION_ID_RE = re.compile(r"^[a-z0-9]+(-[a-z0-9]+)*$")

@@ -5,7 +5,7 @@
   "credentialKey": "scenario.canvas.account",
   "label": "Scenario account",
   "oauth": {
-    "discoveryUrl": "https://clerk.scenario.com/.well-known/oauth-authorization-server",
+    "discoveryUrl": "https://clerk.scenario.com/.well-known/openid-configuration",
     "scopes": "openid profile email offline_access",
     "redirectPort": 38919,
     "displayNameClaim": "email",

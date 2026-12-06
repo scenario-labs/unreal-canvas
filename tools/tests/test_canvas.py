@@ -88,7 +88,7 @@ class CanvasPackageTest(unittest.TestCase):
         self.assertTrue((out / "panel" / "unrealcanvas-bridge.js").is_file())
         account = json.loads((out / "schemas" / "auth" / "account.json").read_text(encoding="utf-8"))
         self.assertEqual(account["oauth"]["clientId"], "client-test")
-        self.assertEqual(account["oauth"]["discoveryUrl"], "https://id.test.example.com/.well-known/oauth-authorization-server")
+        self.assertEqual(account["oauth"]["discoveryUrl"], "https://id.test.example.com/.well-known/openid-configuration")
         service = (out / SAMPLE).read_text(encoding="utf-8")
         self.assertIn("https://api.test.example.com/v1/generate/custom/", service)
         self.assertNotIn("api.cloud.scenario.com", service)
