@@ -22,7 +22,7 @@ folder) runs at once and reloads on each save.
 | Skills and help pages | The Toolbox, and the assistant's `search_help` | How to pick a Scenario model and use the library |
 | Settings | A page of the extension's own in Settings | Not needed yet |
 | Media tools, viewers, overlays, external editors | The Viewer and a card's *Edit ▸ Send to* | Later (see below) |
-| Card types (code that runs in the app) | The *Insert* menu, graphs, the Inspector | The Scenario Project card, where the user picks a team and project |
+| Card types (code that runs in the app) | The *Insert* menu, graphs, the Inspector | None: app code would rule out a default install (see Distribution) |
 | File types, value types, run observers, import routes | Graphs, the Library | Later |
 | Python workers with their own packages | A model that runs on the user's computer | Not for Scenario, whose models run in the cloud |
 | Scripts, graphs, workspaces | The Toolbox; the *Insert* menu | Later: starter canvases ("asset pack", "turnaround") |
@@ -47,7 +47,7 @@ How an extension reaches users:
 
 - **Folder, package or share code**: copied by the user from a folder, a `.zip` or a team share code.
 - **Git repository**: `extension.json` at the root, tags `v<version>`. *Install from a git repository* takes the newest tag, and *Check for updates* finds newer ones.
-- **Catalog**: a team folder or an `https://` index. An `https://` catalog is built from release tags by a catalog repository. Epic's own catalog can mark a version `installByDefault`, which installs it at first start, but only for versions that run no code. Models (plugin-loaded ones included), a sign-in, panels, commands, skills and help are fine; app code is not, so the Scenario Project card rules it out (see the questions below).
+- **Catalog**: a team folder or an `https://` index. An `https://` catalog is built from release tags by a catalog repository. Epic's own catalog can mark a version `installByDefault`, which installs it at first start, but only for versions that run no code. Models (plugin-loaded ones included), a sign-in, panels, commands, skills and help are fine; app code is not. This extension runs none, so it qualifies.
 - **Included**: an `UnrealCanvasPlugins/<id>/` folder inside any enabled Unreal Engine plugin. Unreal Canvas loads it without asking for Allow. The Scenario plugin for Unreal can carry the extension this way.
 
 ## The Scenario extension
@@ -60,7 +60,6 @@ schemas/media/              upload of a card's input to Scenario (/uploads, then
 schemas/media-out/          download of a result (asset id -> /assets/{id} -> signed URL)
 panel/                      the Scenario panel (sign-in, library, send, credits, tools)
 skills/, help/              for agents and the assistant
-code-src/, code/main.js     the Scenario Project card: source, and its build that the app loads
 tools/, docs/               this repository's checks, build and notes (a build leaves them out)
 ```
 
@@ -103,7 +102,7 @@ provider: the same catalog reader (*Browse models…*, every public Scenario
 model), run on the extension's sign-in, with the key link fixed and the
 provider listed first. The built-in upload and download are taken over the
 same way; the built-in routes keep the API key. The user allows this once on
-the extension's row, with the card's code, unless the extension came with the
+the extension's row, unless the extension came with the
 installation or a catalog installed it by default.
 
 ### Team and project
@@ -114,22 +113,22 @@ team. Generation stays Unreal Canvas's own (prompt bar, Model menu, cards),
 and every Scenario model runs through this extension's provider request
 (`schemas/providers/scenario.json`, `call`).
 
-- The Scenario Project card (`appCode`, `code/main.js`, *Insert ▸ Scenario
-  Project*) lists the user's teams and projects and keeps the pick in Unreal
-  Canvas's storage, for the next card and the next session.
-- The provider request should then send `?projectId=` with the pick. Unreal
-  Canvas's request templates read only `params`, `inputs`, `model`, `submit`,
-  `address` and `env`, so they cannot read it yet: question 7 below.
+- The panel lists the user's teams and projects at its top and keeps the pick
+  in the extension's storage, for the next session: as `workspace`, and
+  `projectId` on its own, the key a request file reads as
+  `{{storage.projectId}}` from Unreal Canvas 1.3.0.
+- The provider request should then send `?projectId=` with the pick. In 0.24,
+  request templates read only `params`, `inputs`, `model`, `submit`, `address`
+  and `env`; 1.3.0 adds `storage`, but only in the extension's own request
+  files, and catalog models don't read it: question 7 below.
 
-The card reads teams and projects through `@scenario-labs/sdk` with its
-`fetch` replaced: requests go through Unreal Canvas (`getPlatform().http.fetch`
-with the extension's sign-in, which lists the API in its `proxyOrigins`), so
-the card never sees a token.
+The picker used to be a card type. A panel does the same job without app code,
+which keeps the extension eligible for a default install.
 
 ### The panel
 
 - **Library**:
-  - the assets of the team and project picked in the ⋯ menu, newest first;
+  - the assets of the team and project picked at the top of the panel, newest first;
   - search (`/search/assets`) and kind filters;
   - thumbnails downloaded through the app.
 - **Add to canvas**: downloads the files and imports them into the app's library, which places them on the canvas as cards in one undo step.
@@ -148,7 +147,7 @@ services injected, so Node tests them without a browser.
 | --- | --- |
 | Now | This repository: *Install from a git repository* takes the newest `v*` tag, and *Check for updates* finds newer ones. `tools/canvas.py build --zip` also makes a package anyone installs from a file |
 | With the UE plugin | Copy a tagged package to `Plugins/Scenario/UnrealCanvasPlugins/scenario.canvas/`: every editor with the Scenario plugin gets it, with no Allow step |
-| First launch | Epic bundles it, or lists it in its catalog with `installByDefault` (which needs question 6): picking Scenario as a provider installs it |
+| First launch | Epic bundles it, or lists it in its catalog with `installByDefault`, which the extension qualifies for since it runs no code |
 
 ## Questions for Epic
 
@@ -157,8 +156,8 @@ services injected, so Node tests them without a browser.
 3. `unrealcanvas-bridge.js` has no license header. Epic will either license it MIT or drop the requirement; until then this repository ships it unchanged, outside its own license.
 4. Could *Add provider ▸ Scenario* offer *Sign in with Scenario*, with the API key as fallback, and could Epic's own pre-added Scenario models (Nanobanana, GPT Image, Meshy…) use that sign-in? They keep the API-key profile (`scenario-basic`), so a user who only signed in cannot run them; the catalog's models already run on the sign-in. Asked; open.
 5. Extensions have no review: the app enforces its rules (credentials, network, spending).
-6. Can a copy that comes with the installation, or one Epic's catalog installs by default, carry app code? `installByDefault` takes only versions that run no code, and the Scenario Project card is app code.
-7. Can a provider's request template read a value the extension stores (for example `{{settings.projectId}}`), so the team and project the card picks is sent with every Scenario request?
+6. Can a copy that comes with the installation, or one Epic's catalog installs by default, carry app code? No: `installByDefault` takes only versions that run no code. The extension runs none since its team and project picker moved from a card to the panel.
+7. Can a provider's request template read a value the extension stores, so the team and project picked in the panel is sent with every Scenario request? From 1.3.0, `{{storage.<key>}}` works in the extension's own request files; catalog models don't read it. Open for catalog models.
 
 ## Later
 

@@ -105,6 +105,7 @@
     $('signed-out').hidden = false;
     $('signed-in').hidden = true;
     $('account').hidden = true;
+    $('workspace').hidden = true;
     $('menu').hidden = true;
     $('code-box').hidden = true;
     $('sign-in').hidden = false;
@@ -161,6 +162,7 @@
     $('signed-out').hidden = true;
     $('signed-in').hidden = false;
     $('account').hidden = false;
+    $('workspace').hidden = false;
     const session = await auth.session();
     $('who').textContent = session && session.email ? 'Signed in as ' + session.email : 'Signed in';
     await loadTeams();
@@ -181,6 +183,7 @@
     const projects = (team && team.projects) || [];
     state.projectId = projects.some((p) => p.id === saved.projectId) ? saved.projectId : defaultProject(team);
     fillWorkspace();
+    await storeWorkspace();
   }
 
   function option(value, text) {
@@ -198,8 +201,15 @@
     $('project').value = state.projectId;
   }
 
-  async function saveWorkspace() {
+  // `projectId` is also kept on its own: that is the key a request file reads,
+  // as {{storage.projectId}}, from Unreal Canvas 1.3.0.
+  async function storeWorkspace() {
     await storage.set('workspace', { teamId: state.teamId, projectId: state.projectId });
+    await storage.set('projectId', state.projectId);
+  }
+
+  async function saveWorkspace() {
+    await storeWorkspace();
     await Promise.all([refreshCredits(), reload()]);
   }
 
