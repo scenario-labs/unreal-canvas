@@ -100,7 +100,7 @@ class CanvasPackageTest(unittest.TestCase):
         self.assertIn("app: 'https://app.test.example.com'", config)
         manifest = json.loads((out / "extension.json").read_text(encoding="utf-8"))
         self.assertEqual(manifest["networking"]["outboundHosts"], ["*.test.example.com"])
-        self.assertEqual(archive.name, "scenario.canvas-0.1.0.zip")
+        self.assertEqual(archive.name, f"scenario.canvas-{manifest['version']}.zip")
         with zipfile.ZipFile(archive) as zf:
             self.assertIn("extension.json", zf.namelist())
             self.assertIn("panel/unrealcanvas-bridge.js", zf.namelist())
