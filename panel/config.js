@@ -7,4 +7,6 @@ window.SCENARIO_CONFIG = {
   clientId: 'cIvyZyvAs2SFAskm',
   scopes: 'openid profile email offline_access',
   app: 'https://app.scenario.com',
+  // The extension's sign-in (schemas/auth/account.json, "Scenario panel" in Settings ▸ Providers): reads go out with it.
+  signIn: 'scenario.canvas.account',
 };

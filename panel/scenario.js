@@ -1,8 +1,9 @@
 // Copyright (c) 2026 Scenario Inc. Licensed under the MIT License.
 //
 // The Scenario side of the panel, with no page or app code in it: the panel's
-// own sign-in (OAuth device code), the Scenario API calls it makes, and the
-// rules for credits, asset kinds and file names. app.js hands it the app's
+// own sign-in (OAuth device code), the Scenario API calls it makes (reads
+// through Unreal Canvas's sign-in where the app allows it), and the rules for
+// credits, asset kinds and file names. app.js hands it the app's
 // services (requests, storage); the tests in tools/tests hand it fakes.
 (function (root, factory) {
   const scenario = factory();
@@ -93,7 +94,10 @@
   /**
    * The panel's sign-in: the OAuth device code flow against Scenario's sign-in
    * server, as a public client (no secret). The session lives in the
-   * extension's storage, the one place a panel can keep anything.
+   * extension's storage, the one place a panel can keep anything, until
+   * keepInMemory(): once reads go through Unreal Canvas's own sign-in, the
+   * panel's session is only needed to write, and Epic asks extensions not to
+   * keep tokens in their storage.
    *
    * @param {object} options
    * @param {object} options.config issuer, clientId, scopes
@@ -103,10 +107,30 @@
    */
   function createAuth({ config, postForm, storage, now = () => Date.now(), wait = sleep }) {
     let renewing = null;
+    let inMemory = false;
+    let memory = null;
 
     async function load() {
-      const saved = await storage.get(SESSION_KEY);
+      const saved = inMemory ? memory : await storage.get(SESSION_KEY);
       return saved && saved.refreshToken ? saved : null;
+    }
+
+    async function keep(session) {
+      if (inMemory) memory = session;
+      else await storage.set(SESSION_KEY, session);
+    }
+
+    async function forget() {
+      memory = null;
+      await storage.remove(SESSION_KEY);
+    }
+
+    /** Moves the session out of the extension's storage into this page's memory, for good. */
+    async function keepInMemory() {
+      if (inMemory) return;
+      memory = (await storage.get(SESSION_KEY)) || null;
+      inMemory = true;
+      await storage.remove(SESSION_KEY);
     }
 
     async function save(tokens, previous) {
@@ -117,7 +141,7 @@
         expiresAt: now() + Math.max(0, Number(tokens.expires_in) || 0) * 1000,
         email: (jwtClaims(tokens.id_token) || {}).email || (previous && previous.email) || '',
       };
-      await storage.set(SESSION_KEY, session);
+      await keep(session);
       return session;
     }
 
@@ -185,7 +209,7 @@
       }
       if (reply.status === 400 || reply.status === 401) {
         // The refresh token was revoked or expired: the user signs in again.
-        await storage.remove(SESSION_KEY);
+        await forget();
         throw new ScenarioError('Your Scenario sign-in has ended. Sign in again.', 'SignedOut', reply.status);
       }
       throw new ScenarioError('Scenario could not renew the sign-in (HTTP ' + reply.status + ').', 'Network', reply.status);
@@ -209,7 +233,7 @@
 
     async function signOut() {
       const session = await load();
-      await storage.remove(SESSION_KEY);
+      await forget();
       if (session && session.refreshToken) {
         try {
           await postForm(config.issuer + '/oauth/token/revoke', {
@@ -223,7 +247,7 @@
       }
     }
 
-    return { start, finish, accessToken, signOut, session: load };
+    return { start, finish, accessToken, signOut, keepInMemory, session: load };
   }
 
   /** Credits left this period, the way Scenario's billing counts them (plan, then one-shot packs). */
@@ -284,16 +308,34 @@
   /**
    * The Scenario API, as the signed-in user. Every call carries the team and
    * project the panel uses, as an OAuth token needs; without them the API uses
-   * the user's current team and its default project.
+   * the user's current team and its default project. Once probe() found that
+   * Unreal Canvas sends reads with the extension's sign-in (1.2 and later),
+   * every GET goes that way and only writes need the panel's own sign-in.
    *
    * @param {object} options
    * @param {object} options.config api (base URL)
    * @param {object} options.auth what createAuth returns
    * @param {(url: string, init: object) => Promise<{status: number, json: any}>} options.request the panel's own fetch
    * @param {(url: string, init: object) => Promise<{status: number}>} options.put a PUT of bytes to a presigned upload URL
+   * @param {(url: string) => Promise<{status: number, json: any}>} [options.appGet] a GET through Unreal Canvas with the extension's sign-in
    * @param {() => {teamId?: string, projectId?: string}} options.workspace
    */
-  function createApi({ config, auth, request, put, workspace = () => ({}), wait = sleep }) {
+  function createApi({ config, auth, request, put, appGet, workspace = () => ({}), wait = sleep }) {
+    let appReads = false;
+
+    /** Whether reads can go through Unreal Canvas's sign-in: tries one, and remembers the answer. */
+    async function probe() {
+      appReads = false;
+      if (!appGet) return false;
+      try {
+        const reply = await appGet(config.api + '/teams');
+        appReads = reply.status >= 200 && reply.status < 300;
+      } catch (error) {
+        // Signed out of "Scenario panel": the app refuses the request, or sends it without the sign-in.
+      }
+      return appReads;
+    }
+
     function url(path, query) {
       const scope = workspace() || {};
       const params = new URLSearchParams();
@@ -305,8 +347,18 @@
       return config.api + path + (text ? '?' + text : '');
     }
 
-    async function call(method, path, { query, body, scoped = true } = {}) {
-      const target = scoped ? url(path, query) : config.api + path;
+    async function send(method, target, body, own) {
+      if (method === 'GET' && appReads && !own) {
+        let reply;
+        try {
+          reply = await appGet(target);
+        } catch (error) {
+          // The app refused the read: fall back to the panel's own sign-in, as for a 401.
+        }
+        if (reply && reply.status !== 401) return reply;
+        // Signed out of "Scenario panel": reads fall back to the panel's own sign-in.
+        appReads = false;
+      }
       let token = await auth.accessToken();
       const init = () => ({
         method,
@@ -319,6 +371,13 @@
         token = await auth.accessToken({ force: true });
         reply = await request(target, init());
       }
+      return reply;
+    }
+
+    /** `own`: a read that must use the panel's own sign-in, such as the status of an upload it started. */
+    async function call(method, path, { query, body, scoped = true, own = false } = {}) {
+      const target = scoped ? url(path, query) : config.api + path;
+      const reply = await send(method, target, body, own);
       if (reply.status < 200 || reply.status >= 300) {
         const json = reply.json || {};
         const message = json.reason || json.message || json.error || 'Scenario answered HTTP ' + reply.status + '.';
@@ -389,7 +448,7 @@
         if (error.status !== 400 && error.status !== 404) throw error;
       }
       for (let attempt = 0; attempt < 60; attempt += 1) {
-        const json = await call('GET', '/uploads/' + encodeURIComponent(ticket.id));
+        const json = await call('GET', '/uploads/' + encodeURIComponent(ticket.id), { own: true });
         const state = (json && json.upload) || {};
         if (state.entityId) return state.entityId;
         if (state.status === 'failed') {
@@ -400,7 +459,7 @@
       throw new ScenarioError('Scenario is still processing the upload. It will appear in your library.', 'Pending');
     }
 
-    return { call, teams, credits, assets, search, asset, upload };
+    return { call, probe, readsWithAppSignIn: () => appReads, teams, credits, assets, search, asset, upload };
   }
 
   return {

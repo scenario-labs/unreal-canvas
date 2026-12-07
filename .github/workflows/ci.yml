@@ -1,8 +1,7 @@
 name: CI
 
 # The extension's checks: the rules Unreal Canvas loads an extension by, the
-# build, the panel's and the cards' own logic, and that the committed card code
-# is the build of its sources.
+# build, and the panel's own logic.
 
 on:
   pull_request:
@@ -32,10 +31,5 @@ jobs:
         run: python3 tools/canvas.py check
       - name: Checks and build
         run: python3 -m unittest discover -s tools/tests
-      - name: Card code build
-        run: |
-          npm ci --ignore-scripts
-          npm run build
-          git diff --exit-code code/main.js || { echo "::error::code/main.js is not the build of code-src: run npm run build and commit it"; exit 1; }
-      - name: Panel and card logic
-        run: node --test tools/tests/*.test.js tools/tests/*.test.mjs
+      - name: Panel logic
+        run: node --test tools/tests/*.test.js

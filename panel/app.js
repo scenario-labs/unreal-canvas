@@ -9,13 +9,11 @@
 
   const config = window.SCENARIO_CONFIG;
   const S = window.Scenario;
-  const bridge = window.unrealcanvas || window.merlin;
+  const bridge = window.unrealcanvas;
   const $ = (id) => document.getElementById(id);
   const decoder = new TextDecoder();
 
-  // Services are unrealcanvas.<name>; an older app grants them as merlin.<name>.
-  let prefix = 'unrealcanvas.';
-  const call = (service, method, args) => bridge.call(prefix + service, method, args || {});
+  const call = (service, method, args) => bridge.call('unrealcanvas.' + service, method, args || {});
 
   function parseJson(data) {
     try {
@@ -66,6 +64,12 @@
     return { status: reply.status };
   }
 
+  /** A read with the extension's sign-in, which Unreal Canvas adds (1.2 and later); the page never sees the token. */
+  async function appGet(url) {
+    const reply = await net(url, { auth: config.signIn });
+    return { status: reply.status, json: parseJson(reply.data) };
+  }
+
   const state = {
     teams: [],
     teamId: '',
@@ -82,7 +86,7 @@
   };
 
   const auth = S.createAuth({ config, postForm, storage });
-  const api = S.createApi({ config, auth, request, put, workspace: () => ({ teamId: state.teamId, projectId: state.projectId }) });
+  const api = S.createApi({ config, auth, request, put, appGet, workspace: () => ({ teamId: state.teamId, projectId: state.projectId }) });
 
   function say(text, tone) {
     const box = $('status');
@@ -92,6 +96,10 @@
 
   function explain(error) {
     if (error && error.code === 'SignedOut') {
+      if (api.readsWithAppSignIn()) {
+        $('panel-sign-in').hidden = false;
+        return 'Sending to Scenario and searching by text need this panel to sign in too.';
+      }
       showSignedOut();
       return 'Sign in to Scenario.';
     }
@@ -105,6 +113,7 @@
     $('signed-out').hidden = false;
     $('signed-in').hidden = true;
     $('account').hidden = true;
+    $('workspace').hidden = true;
     $('menu').hidden = true;
     $('code-box').hidden = true;
     $('sign-in').hidden = false;
@@ -125,6 +134,8 @@
     try {
       state.flow = await auth.start();
       $('user-code').textContent = state.flow.userCode;
+      // The app may not open a browser from a panel, so the address is always on screen.
+      $('verify-url').textContent = state.flow.verificationUri;
       $('code-box').hidden = false;
       $('sign-in').hidden = true;
       await openSignInPage();
@@ -135,10 +146,23 @@
       say('Signed in.', 'ok');
     } catch (error) {
       if (error.code !== 'Cancelled') say(explain(error), 'error');
-      showSignedOut();
+      if (api.readsWithAppSignIn()) showPanelSignInOffer();
+      else showSignedOut();
     } finally {
       $('sign-in').disabled = false;
     }
+  });
+
+  // With reads through Unreal Canvas's sign-in, the panel signs in only to write.
+  function showPanelSignInOffer() {
+    $('signed-out').hidden = true;
+    $('panel-sign-in').hidden = false;
+  }
+
+  $('sign-in-panel').addEventListener('click', () => {
+    $('panel-sign-in').hidden = true;
+    $('signed-out').hidden = false;
+    $('sign-in').click();
   });
 
   $('open-page').addEventListener('click', openSignInPage);
@@ -149,6 +173,12 @@
 
   $('sign-out').addEventListener('click', async () => {
     await auth.signOut();
+    if (api.readsWithAppSignIn()) {
+      $('who').textContent = WITH_APP;
+      showPanelSignInOffer();
+      say('This panel signed out. It still reads your library with your Unreal Canvas sign-in.');
+      return;
+    }
     state.teams = [];
     state.items = [];
     showSignedOut();
@@ -157,12 +187,16 @@
 
   // Account: who, team, project, credits ------------------------------------
 
+  const WITH_APP = 'Signed in with Unreal Canvas';
+
   async function showSignedIn() {
     $('signed-out').hidden = true;
     $('signed-in').hidden = false;
     $('account').hidden = false;
+    $('workspace').hidden = false;
     const session = await auth.session();
-    $('who').textContent = session && session.email ? 'Signed in as ' + session.email : 'Signed in';
+    $('panel-sign-in').hidden = !!session || !api.readsWithAppSignIn();
+    $('who').textContent = session && session.email ? 'Signed in as ' + session.email : api.readsWithAppSignIn() ? WITH_APP : 'Signed in';
     await loadTeams();
     await Promise.all([refreshCredits(), reload()]);
   }
@@ -181,6 +215,7 @@
     const projects = (team && team.projects) || [];
     state.projectId = projects.some((p) => p.id === saved.projectId) ? saved.projectId : defaultProject(team);
     fillWorkspace();
+    await storeWorkspace();
   }
 
   function option(value, text) {
@@ -198,8 +233,15 @@
     $('project').value = state.projectId;
   }
 
-  async function saveWorkspace() {
+  // `projectId` is also kept on its own: that is the key a request file reads,
+  // as {{storage.projectId}} (Unreal Canvas 1.2 and later).
+  async function storeWorkspace() {
     await storage.set('workspace', { teamId: state.teamId, projectId: state.projectId });
+    await storage.set('projectId', state.projectId);
+  }
+
+  async function saveWorkspace() {
+    await storeWorkspace();
     await Promise.all([refreshCredits(), reload()]);
   }
 
@@ -450,7 +492,7 @@
 
   bridge.onCommand(async ({ data, context }) => {
     const action = data && data.action;
-    if (!(await auth.session())) {
+    if (!api.readsWithAppSignIn() && !(await auth.session())) {
       showSignedOut();
       say('Sign in to Scenario first.');
       return;
@@ -458,7 +500,7 @@
     if (action === 'send') {
       await sendAndSay(context && context.canvasId, context && context.cards);
     } else if (action === 'library') {
-      showTab('library');
+      $('search').focus();
     }
   });
 
@@ -516,15 +558,28 @@
 
   // Start ---------------------------------------------------------------------
 
-  bridge.ready.then(async (grants) => {
-    const list = Array.isArray(grants) ? grants : (grants && grants.grants) || [];
-    if (list.some((grant) => String(grant.service).startsWith('merlin.'))) prefix = 'merlin.';
+  bridge.ready.then(async () => {
     try {
-      if (await auth.session()) await showSignedIn();
-      else showSignedOut();
+      if (await api.probe()) {
+        await auth.keepInMemory();
+        await showSignedIn();
+      } else if (await auth.session()) {
+        await showSignedIn();
+      } else {
+        showSignedOut();
+      }
     } catch (error) {
       showSignedOut();
       say(explain(error), 'error');
+    }
+  });
+
+  // Signed in on "Scenario panel" in Settings ▸ Providers while this panel waited: read with it from then on.
+  window.addEventListener('focus', async () => {
+    if (api.readsWithAppSignIn() || state.flow) return;
+    if (await api.probe()) {
+      await auth.keepInMemory();
+      await showSignedIn();
     }
   });
 })();

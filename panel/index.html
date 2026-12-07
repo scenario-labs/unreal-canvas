@@ -15,10 +15,16 @@
     <button id="menu-button" type="button" class="chip icon" aria-haspopup="true" aria-expanded="false" title="Account">⋯</button>
   </div>
 </header>
-<div id="menu" class="menu" hidden>
-  <div id="who" class="muted"></div>
+<div id="workspace" class="workspace" hidden>
   <label>Team <select id="team"></select></label>
   <label>Project <select id="project"></select></label>
+</div>
+<div id="panel-sign-in" class="note" hidden>
+  <span>Sending cards to Scenario and searching by text need this panel to sign in too.</span>
+  <button id="sign-in-panel" type="button" class="link">Sign in</button>
+</div>
+<div id="menu" class="menu" hidden>
+  <div id="who" class="muted"></div>
   <button id="plans" type="button" class="link">Get more credits</button>
   <button id="sign-out" type="button" class="link">Sign out</button>
 </div>
@@ -30,14 +36,15 @@
   <div id="code-box" hidden>
     <p>Enter this code on the Scenario page that opens in your browser:</p>
     <div id="user-code" class="code"></div>
+    <p class="muted small">No page opened? Go to <span id="verify-url" class="url"></span> in your browser.</p>
     <button id="open-page" type="button" class="secondary">Open the sign-in page again</button>
     <button id="cancel" type="button" class="link">Cancel</button>
   </div>
-  <p class="muted small">Models in the Model menu use the Scenario sign-in in <b>Settings ▸ Model providers</b>. This panel signs in on its own.</p>
+  <p class="muted small">Or press <i>Sign in</i> on <b>Scenario panel</b> in <b>Settings ▸ Providers</b>: this panel then shows your library and credits without signing in here. Scenario's models use <b>Scenario account</b>, in the same place.</p>
 </section>
 
 <section id="signed-in" hidden>
-  <div id="tab-library" class="tab">
+  <div id="library">
     <form id="search-form" autocomplete="off">
       <input id="search" type="search" placeholder="Search your Scenario library">
     </form>

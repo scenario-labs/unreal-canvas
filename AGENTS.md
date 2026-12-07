@@ -14,13 +14,6 @@ extension can do and why this one is built the way it is.
   injected so Node tests it. `panel/app.js`: the page, commands and agent tools.
 - `panel/unrealcanvas-bridge.js`: Epic's file, copied unchanged from Unreal
   Canvas. Never edit it.
-- `code-src/`: the Scenario Project card (app code), where the user picks the
-  Scenario team and project. `cards.mjs` holds its rules, so Node tests them;
-  `main.mjs` registers the card and reads teams and projects through
-  `@scenario-labs/sdk`, whose requests go through Unreal Canvas with the
-  extension's sign-in. Generation stays Unreal Canvas's own. `code/main.js` is
-  the build (`npm run build`), committed: rebuild it with every change to
-  `code-src/`, CI checks it.
 - `tools/`, `docs/`: checks, build and notes; a build leaves them out.
 
 ## Commands
@@ -28,13 +21,12 @@ extension can do and why this one is built the way it is.
 ```sh
 python3 tools/canvas.py check
 python3 -m unittest discover -s tools/tests
-npm ci && npm run build
-node --test tools/tests/*.test.js tools/tests/*.test.mjs
+node --test tools/tests/*.test.js
 python3 tools/canvas.py build --out <dir> [--zip] [--env FILE.json]
 ```
 
 CI (`.github/workflows/ci.yml`) runs all but `build` on every pull
-request, and fails when `code/main.js` is not the build of `code-src/`.
+request.
 
 ## Rules
 
@@ -49,3 +41,9 @@ request, and fails when `code/main.js` is not the build of `code-src/`.
   Conventional Commits (`feat:`, `fix:`, `docs:`, `chore:`).
 - A release is a `version` raise in `extension.json` plus a `v<version>` tag on
   `main`. A tag is never moved or reused: installed copies update from tags.
+- The extension runs no app code (no `appCode`, scripts, viewers or workers):
+  Epic's catalog can install it by default only so. UI goes in the panel.
+- Scenario's models are Unreal Canvas's own (its built-in Scenario provider):
+  the extension brings no provider or model and never sets `schemas.loadAs`,
+  which would let it replace that provider. Its one sign-in is the one the
+  panel reads with.
