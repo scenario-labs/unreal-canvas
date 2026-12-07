@@ -1,160 +1,64 @@
 # Scenario for Unreal Canvas: design
 
-This page covers what an Unreal Canvas extension can do (Unreal Canvas 1.2,
-the update Epic ships for Unreal Engine 5.9), the shape of Scenario's
-extension, and what is left to settle with Epic.
+What the extension does, why it is this small, and when it retires.
 
-## What an extension can do
+## Scenario in Unreal Canvas
 
-An extension is a folder with an `extension.json`. Most of it is data the app
-reads. An installed extension runs nothing until the user allows it on its row
-in *Settings ▸ Extensions*. That row lists, in plain words, every service the
-extension asks for and why. A draft (the developer's own copy, in the drafts
-folder) runs at once and reloads on each save.
+From Unreal Canvas 1.2, Epic ships Scenario as a built-in provider, made of
+JSON definitions that call Scenario's public API with the user's sign-in:
 
-| It can add | Where it shows | Scenario uses it for |
-| --- | --- | --- |
-| Models (`schemas/services`), a provider with a catalog reader, uploads and downloads | The Model menu of the toolshelf and of every generator card, and its *Browse models…* | None: Unreal Canvas's own Scenario provider signs in and reads Scenario's catalog |
-| A sign-in (`schemas/auth`, OAuth authorization code with PKCE, public client) | A row in *Settings ▸ Providers* with *Sign in* | *Scenario panel*, the sign-in the panel reads with; no API key |
-| Panels: sandboxed HTML pages | A button on a rail, the bottom dock, floating or full window | The Scenario panel |
-| Commands in menus | Top bar, *Insert*, the empty canvas's and a card's right-click menus, the Viewer's toolbar | *Open Scenario*, *Send to Scenario*, *Add from Scenario library* |
-| Tools for agents (Python, or answered by a panel) | Every agent: the in-app assistant, Claude Code or Codex through the app, MCP clients | Library search, add to canvas, send to Scenario, credits |
-| Skills and help pages | The Toolbox, and the assistant's `search_help` | How to pick a Scenario model and use the library |
-| Settings | A page of the extension's own in Settings | Not needed yet |
-| Media tools, viewers, overlays, external editors | The Viewer and a card's *Edit ▸ Send to* | None: they run code, which rules out a default install |
-| Card types (code that runs in the app) | The *Insert* menu, graphs, the Inspector | None: app code would rule out a default install (see Distribution) |
-| File types, value types, run observers, import routes | Graphs, the Library | Later |
-| Python workers with their own packages | A model that runs on the user's computer | Not for Scenario, whose models run in the cloud |
-| Scripts, graphs, workspaces | The Toolbox; the *Insert* menu | Later: starter canvases ("asset pack", "turnaround") |
+- **Sign-in**: *Scenario account* in *Settings ▸ Providers*, OAuth with PKCE as
+  the public client "Scenario for Unreal Canvas", or a Scenario API key.
+- **Models**: Epic's pre-added Scenario models, and *Browse models…*, which
+  reads Scenario's public catalog live (`GET /v1/models`, then
+  `GET /v1/models/{id}` for a model's form). A run is
+  `POST /v1/generate/custom/{modelId}`, then `GET /v1/jobs/{jobId}` until done.
+- **Library ▸ Scenario**: the user's teams and projects (`GET /v1/teams`),
+  the assets of the picked one (`GET /v1/assets?teamId=…&projectId=…`), and the
+  credits left (`GET /v1/teams/{id}/limits`).
 
-A panel is limited, and those limits drive the design:
+The run request sends no team or project, so the Scenario API bills the
+user's current team and its default project, whatever project the Library
+shows.
 
-- **Network.**
-  - It reaches only the hosts the manifest lists, up to 8.
-  - Its own `fetch` may send an `Authorization` header but is subject to CORS. The Scenario API answers a page with no origin.
-  - Requests through the app (`unrealcanvas.net`) bypass CORS but refuse `Authorization` and `Cookie`.
-  - Images must be package files, `blob:` or `data:` URLs.
-- **Storage.**
-  - It keeps state only in `unrealcanvas.storage`: 64 KB per value, 1 MB in all, plain JSON in the app's data folder.
-  - There is no keychain access.
-- **Sign-in.** Its reads (GET) can go out with one of the extension's own sign-ins (`networking.readsWithSignIn`), never with a built-in one such as Unreal Canvas's *Scenario account*; the page never sees the token.
-- **Spending.**
-  - The app asks the user before a panel starts a run that spends.
-  - A panel answering an agent's tool call can never start a spending run.
-- **Browser.** It opens the browser only right after a click, and only on declared hosts.
+## The extension
 
-How an extension reaches users:
-
-- **Folder, package or share code**: copied by the user from a folder, a `.zip` or a team share code.
-- **Git repository**: `extension.json` at the root, tags `v<version>`. *Install from a git repository* takes the newest tag, and *Check for updates* finds newer ones.
-- **Catalog**: a team folder or an `https://` index. An `https://` catalog is built from release tags by a catalog repository. Epic's own catalog can mark a version `installByDefault`, which installs it at first start, but only for versions that run no code. Models (plugin-loaded ones included), a sign-in, panels, commands, skills and help are fine; app code is not. This extension runs none, so it qualifies.
-- **Included**: an `UnrealCanvasPlugins/<id>/` folder inside any enabled Unreal Engine plugin. Unreal Canvas loads it without asking for Allow. The Scenario plugin for Unreal can carry the extension this way.
-
-## The Scenario extension
+One panel, on the left rail, with a team and project picker. It keeps the pick
+in the extension's storage, as `workspace` and as `projectId` on its own, the
+key an extension's request file reads as `{{storage.projectId}}`. Unreal
+Canvas's Scenario models do not read it, so today the pick changes nothing
+about where runs go.
 
 ```
-extension.json              manifest: capabilities, hosts, panel, commands, menus, agent tools
-schemas/auth/               "Scenario panel", the sign-in the panel reads with (kept in the OS keystore)
-panel/                      the Scenario panel (team and project, library, send, credits, tools)
-skills/, help/              for agents and the assistant
+extension.json              manifest: capabilities, the host, the sign-in it reads with, the panel
+schemas/auth/account.json   "Scenario panel", the sign-in the panel reads with
+panel/                      the picker (scenario.js: the reads; app.js: the page)
 tools/, docs/               this repository's checks, build and notes (a build leaves them out)
 ```
 
-### Models stay Unreal Canvas's
+The panel reads `GET /v1/teams` through `unrealcanvas.net.fetch({ url, auth })`
+with *Scenario panel*, which `networking.readsWithSignIn` names. Unreal Canvas
+attaches the token; the page never sees it and holds none. An extension can
+only read with a sign-in it brings, so the panel cannot use Unreal Canvas's
+*Scenario account*. Signed out, the panel says where to sign in, and reads
+again when it gets focus.
 
-Unreal Canvas 1.2 ships a Scenario provider that signs in with the Scenario
-account (the client "Scenario for Unreal Canvas", OAuth with PKCE, no API key),
-reads Scenario's public catalog for *Browse models…*, and runs Epic's
-pre-added Scenario models. The extension brings no provider and loads nothing
-as a plugin's: a provider with the id `scenario`, loaded as a plugin's, would
-take the built-in's place and leave none of its models runnable.
-`tools/canvas.py check` refuses `schemas.loadAs`.
+It runs no code in Unreal Canvas: no app code, card types, scripts or
+workers, and nothing loaded as a plugin's. `tools/canvas.py check` refuses
+`appCode`, card types, `schemas.loadAs` and any schema but the panel's
+sign-in. An extension whose schemas load as a plugin's can take the place of
+Unreal Canvas's own Scenario provider; up to 0.2.1 this one did, which left
+none of Epic's Scenario models runnable on 1.2.
 
-### Two sign-ins, one account
+## Retirement
 
-1. **Models** use Unreal Canvas's *Scenario account* row, which the app keeps in
-   the system's credential store and renews. Without a team or project, the
-   Scenario API bills the user's current team and its default project.
-2. **The panel** reads with *Scenario panel*, the extension's own sign-in
-   (`schemas/auth/account.json`, same client): `networking.readsWithSignIn`
-   names it, and `unrealcanvas.net.fetch({ url, auth })` sends a GET with the
-   token the page never sees. Teams, projects, credits and the library need
-   nothing more. An extension can only read with a sign-in it brings, so the
-   panel cannot use *Scenario account*.
-   - Writes (*Send to Scenario*, text search) are not reads, so for those the
-     panel still signs in on its own, with the OAuth device code flow. It keeps
-     that session in memory only, as Epic asks of extensions.
-   - Signed out of *Scenario panel*, the panel signs in on its own for
-     everything, and keeps that session in the extension's storage so it
-     survives a restart. It tries one read with *Scenario panel* when it opens
-     and when it gets focus, and uses it once it works.
+Epic can make runs bill the picked project in its own provider: Library ▸
+Scenario already sends `teamId` and `projectId` on its reads, and the run
+request could send the same `projectId`. Once it does, this extension has no
+use left, and we retire it: a last release that says so, and this repository
+kept for reference.
 
-### Team and project
-
-- The panel lists the user's teams and projects at its top and keeps the pick
-  in the extension's storage, for the next session: as `workspace`, and
-  `projectId` on its own, the key a request file reads as
-  `{{storage.projectId}}`.
-- The panel's library and *Send to Scenario* use the pick. Model runs don't:
-  `{{storage.<key>}}` works only in the extension's own request files, and
-  Unreal Canvas's Scenario models don't read it, so they run in the user's
-  default team and project. Open with Epic, below.
-
-The picker is in the panel, not a card type: a card type is app code, which
-would rule out a default install.
-
-### The panel
-
-- **Library**:
-  - the assets of the team and project picked at the top of the panel, newest first;
-  - search (`/search/assets`) and kind filters;
-  - thumbnails downloaded through the app.
-- **Add to canvas**: downloads the files and imports them into the app's library, which places them on the canvas as cards in one undo step.
-- **Send to Scenario**:
-  - available from a card's right-click menu, a selection, the Viewer's toolbar, or the panel;
-  - reads the card's result (`unrealcanvas.canvas.file`) and uploads it.
-- **Credits**: computed from `/v1/teams/{id}/limits`, the way billing counts them. Pressing the number opens Scenario's plans page.
-- **Agent tools**: `search-library`, `add-to-canvas`, `send-to-scenario` and `credits` answer from the panel, even hidden. None of them spends.
-
-`scenario.js` holds the sign-in, the API calls and the rules, with the app's
-services injected, so Node tests them without a browser.
-
-### Distribution
-
-| Step | How |
-| --- | --- |
-| Now | This repository: *Install from a git repository* takes the newest `v*` tag, and *Check for updates* finds newer ones. `tools/canvas.py build --zip` also makes a package anyone installs from a file |
-| With the UE plugin | Copy a tagged package to `Plugins/Scenario/UnrealCanvasPlugins/scenario.canvas/`: every editor with the Scenario plugin gets it, with no Allow step |
-| First launch | Epic bundles it, or lists it in its catalog with `installByDefault`, which the extension qualifies for since it runs no code |
-
-## With Epic
-
-Settled:
-
-- From 1.2, a panel reads (GET) with its extension's own sign-in:
-  `networking.readsWithSignIn` and `unrealcanvas.net.fetch({ url, auth })`.
-  Uploads still need the panel's own sign-in.
-- From 1.2, the built-in Scenario provider signs in with the Scenario account,
-  and its pre-added and catalog models run on that sign-in.
-- `installByDefault` takes only versions that run no code. This extension runs
-  none.
-- Extensions have no review: the app enforces its rules (credentials, network,
-  spending).
-
-Open:
-
-1. Default install: can Epic's catalog install this extension by default, or
-   the Scenario plugin for Unreal carry it? Today a user types this
-   repository's address.
-2. Team and project for runs: can Unreal Canvas's Scenario models send the
-   project the user picked, from the panel's `{{storage.projectId}}` or from
-   the project picker of *Library ▸ Scenario*? `{{storage.<key>}}` works only
-   in an extension's own request files.
-3. `unrealcanvas-bridge.js` has no license header. Epic will either license it
-   MIT or drop the requirement; until then this repository ships it unchanged,
-   outside its own license.
-
-## Later
-
-- Starter canvases with Scenario prompts and models.
-- Free credits for Unreal users, tied to Epic's sign-in (a business decision first).
+Earlier versions added what Unreal Canvas lacked at the time and now ships:
+the sign-in for models and the live catalog (0.1 to 0.2.1, for Unreal Canvas
+0.24), a library panel with credits, *Send to Scenario* and tools for agents
+(to 0.3.0).

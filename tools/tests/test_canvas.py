@@ -72,8 +72,14 @@ class CanvasPackageTest(unittest.TestCase):
         self.assertIn("at most 8", self.problems())
 
     def test_menus_name_commands_the_extension_adds(self):
-        self.edit("extension.json", lambda d: d["contributions"]["menus"]["app.toolbar"].append({"command": "nope"}))
+        self.edit("extension.json", lambda d: d["contributions"].update(menus={"app.toolbar": [{"command": "nope"}]}))
         self.assertIn("names command 'nope'", self.problems())
+
+    def test_every_sign_in_is_one_the_panel_reads_with(self):
+        account = json.loads((self.package / ACCOUNT).read_text(encoding="utf-8"))
+        account.update(id="scenario.canvas.other", credentialKey="scenario.canvas.other")
+        (self.package / "schemas" / "auth" / "other.json").write_text(json.dumps(account), encoding="utf-8")
+        self.assertIn("sign-in scenario.canvas.other is not one the panel reads with", self.problems())
 
     def test_reads_with_sign_in_must_name_a_sign_in_of_the_package(self):
         self.edit("extension.json", lambda d: d["networking"].update(readsWithSignIn=["scenario-account"]))
@@ -85,7 +91,7 @@ class CanvasPackageTest(unittest.TestCase):
 
     def test_a_build_keeps_the_bridge_and_can_point_at_another_environment(self):
         env = {"api": "https://api.test.example.com/v1", "issuer": "https://id.test.example.com", "clientId": "client-test",
-               "app": "https://app.test.example.com", "hosts": ["*.test.example.com"]}
+               "hosts": ["*.test.example.com"]}
         out, archive = canvas.build(self.tmp / "out", env, make_zip=True, package=self.package)
         self.assertTrue((out / "panel" / "unrealcanvas-bridge.js").is_file())
         account = json.loads((out / ACCOUNT).read_text(encoding="utf-8"))
@@ -94,8 +100,6 @@ class CanvasPackageTest(unittest.TestCase):
         self.assertEqual(account["proxyOrigins"], ["https://api.test.example.com"])
         config = (out / "panel" / "config.js").read_text(encoding="utf-8")
         self.assertIn("api: 'https://api.test.example.com/v1'", config)
-        self.assertIn("clientId: 'client-test'", config)
-        self.assertIn("app: 'https://app.test.example.com'", config)
         manifest = json.loads((out / "extension.json").read_text(encoding="utf-8"))
         self.assertEqual(manifest["networking"]["outboundHosts"], ["*.test.example.com"])
         self.assertEqual(archive.name, f"scenario.canvas-{manifest['version']}.zip")
@@ -111,7 +115,7 @@ class CanvasPackageTest(unittest.TestCase):
         out, _ = canvas.build(self.tmp / "out", package=self.package)
         for relative in ("tools", "docs", "AGENTS.md", ".github", "panel/.DS_Store"):
             self.assertFalse((out / relative).exists(), relative)
-        for relative in ("extension.json", "README.md", "LICENSE", "panel/index.html", "skills/scenario-in-canvas/SKILL.md"):
+        for relative in ("extension.json", "README.md", "LICENSE", "panel/index.html", "schemas/auth/account.json"):
             self.assertTrue((out / relative).is_file(), relative)
 
 

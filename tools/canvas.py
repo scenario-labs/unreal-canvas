@@ -15,10 +15,10 @@
 Usage:
   python3 tools/canvas.py check
   python3 tools/canvas.py build --out DIR [--zip]
-      [--env FILE.json] [--api URL] [--issuer URL] [--client-id ID] [--app URL] [--host NAME ...]
+      [--env FILE.json] [--api URL] [--issuer URL] [--client-id ID] [--host NAME ...]
 
 An --env file holds the same settings as JSON: {"api", "issuer", "clientId",
-"app", "hosts": [...]}.
+"hosts": [...]}.
 Keep files for internal environments out of the repository.
 """
 import argparse
@@ -38,7 +38,6 @@ DEVELOPMENT = {"tools", "docs", "AGENTS.md", "CLAUDE.md", "__pycache__"}
 
 PROD_API = "https://api.cloud.scenario.com/v1"
 PROD_ISSUER = "https://clerk.scenario.com"
-PROD_APP = "https://app.scenario.com"
 DISCOVERY = "/.well-known/openid-configuration"
 
 ID_RE = re.compile(r"^[a-z][a-z0-9]*(-[a-z0-9]+)*\.[a-z0-9]+(-[a-z0-9]+)*$")
@@ -104,12 +103,16 @@ def check(package=PACKAGE):
             problems.append(f"{where}: capability {capability.get('service')} has no reason for the user to read")
 
     # Unreal Canvas sends the panel's reads with these sign-ins (from 1.2): each must be one of the package's.
+    # The extension's only sign-in is the one its panel reads with.
+    reads_with = set((manifest.get("networking") or {}).get("readsWithSignIn", []))
     auth_ids = set()
     for path in sorted((package / "schemas" / "auth").glob("*.json")):
         data = load_json(path, [])  # the schemas check below reports a file it cannot read
         if isinstance(data, dict) and isinstance(data.get("id"), str):
             auth_ids.add(data["id"])
-    for sign_in in (manifest.get("networking") or {}).get("readsWithSignIn", []):
+            if data["id"] not in reads_with:
+                problems.append(f"{rel(path, package)}: sign-in {data['id']} is not one the panel reads with (networking.readsWithSignIn)")
+    for sign_in in sorted(reads_with):
         if sign_in not in auth_ids:
             problems.append(f"{where}: networking.readsWithSignIn names {sign_in}, which no schemas/auth file declares")
     hosts = (manifest.get("networking") or {}).get("outboundHosts", [])
@@ -205,7 +208,7 @@ def environment(args):
     env = {}
     if args.env:
         env.update(json.loads(pathlib.Path(args.env).read_text(encoding="utf-8")))
-    for key, value in (("api", args.api), ("issuer", args.issuer), ("clientId", args.client_id), ("app", args.app)):
+    for key, value in (("api", args.api), ("issuer", args.issuer), ("clientId", args.client_id)):
         if value:
             env[key] = value.rstrip("/")
     if args.host:
@@ -227,8 +230,6 @@ def retarget(out, env):
     if env.get("issuer"):
         replacements.append((PROD_ISSUER + DISCOVERY, env["issuer"] + DISCOVERY))
         replacements.append((PROD_ISSUER, env["issuer"]))
-    if env.get("app"):
-        replacements.append((PROD_APP, env["app"]))
     for path in list((out / "schemas").rglob("*.json")) + [out / "panel" / "config.js"]:
         text = path.read_text(encoding="utf-8")
         for old, new in replacements:
@@ -240,8 +241,6 @@ def retarget(out, env):
             if "oauth" in data:
                 data["oauth"]["clientId"] = env["clientId"]
                 path.write_text(json.dumps(data, indent=2) + "\n", encoding="utf-8")
-        config = out / "panel" / "config.js"
-        config.write_text(re.sub(r"clientId: '[^']*'", f"clientId: '{env['clientId']}'", config.read_text(encoding="utf-8")), encoding="utf-8")
     if env.get("hosts"):
         manifest_path = out / "extension.json"
         manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
@@ -289,7 +288,6 @@ def main(argv=None):
     b.add_argument("--api")
     b.add_argument("--issuer")
     b.add_argument("--client-id")
-    b.add_argument("--app")
     b.add_argument("--host", action="append")
     args = parser.parse_args(argv)
 
