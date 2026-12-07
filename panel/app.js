@@ -9,13 +9,11 @@
 
   const config = window.SCENARIO_CONFIG;
   const S = window.Scenario;
-  const bridge = window.unrealcanvas || window.merlin;
+  const bridge = window.unrealcanvas;
   const $ = (id) => document.getElementById(id);
   const decoder = new TextDecoder();
 
-  // Services are unrealcanvas.<name>; an older app grants them as merlin.<name>.
-  let prefix = 'unrealcanvas.';
-  const call = (service, method, args) => bridge.call(prefix + service, method, args || {});
+  const call = (service, method, args) => bridge.call('unrealcanvas.' + service, method, args || {});
 
   function parseJson(data) {
     try {
@@ -66,7 +64,7 @@
     return { status: reply.status };
   }
 
-  /** A read with the extension's sign-in, which Unreal Canvas adds (1.3.0 and later); the page never sees the token. */
+  /** A read with the extension's sign-in, which Unreal Canvas adds (1.2 and later); the page never sees the token. */
   async function appGet(url) {
     const reply = await net(url, { auth: config.signIn });
     return { status: reply.status, json: parseJson(reply.data) };
@@ -236,7 +234,7 @@
   }
 
   // `projectId` is also kept on its own: that is the key a request file reads,
-  // as {{storage.projectId}}, from Unreal Canvas 1.3.0.
+  // as {{storage.projectId}} (Unreal Canvas 1.2 and later).
   async function storeWorkspace() {
     await storage.set('workspace', { teamId: state.teamId, projectId: state.projectId });
     await storage.set('projectId', state.projectId);
@@ -494,7 +492,7 @@
 
   bridge.onCommand(async ({ data, context }) => {
     const action = data && data.action;
-    if (!(await auth.session())) {
+    if (!api.readsWithAppSignIn() && !(await auth.session())) {
       showSignedOut();
       say('Sign in to Scenario first.');
       return;
@@ -502,7 +500,7 @@
     if (action === 'send') {
       await sendAndSay(context && context.canvasId, context && context.cards);
     } else if (action === 'library') {
-      showTab('library');
+      $('search').focus();
     }
   });
 
@@ -560,9 +558,7 @@
 
   // Start ---------------------------------------------------------------------
 
-  bridge.ready.then(async (grants) => {
-    const list = Array.isArray(grants) ? grants : (grants && grants.grants) || [];
-    if (list.some((grant) => String(grant.service).startsWith('merlin.'))) prefix = 'merlin.';
+  bridge.ready.then(async () => {
     try {
       if (await api.probe()) {
         await auth.keepInMemory();
@@ -575,6 +571,15 @@
     } catch (error) {
       showSignedOut();
       say(explain(error), 'error');
+    }
+  });
+
+  // Signed in on "Scenario panel" in Settings ▸ Providers while this panel waited: read with it from then on.
+  window.addEventListener('focus', async () => {
+    if ($('signed-out').hidden || state.flow) return;
+    if (await api.probe()) {
+      await auth.keepInMemory();
+      await showSignedIn();
     }
   });
 })();

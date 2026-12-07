@@ -43,3 +43,7 @@ request.
   `main`. A tag is never moved or reused: installed copies update from tags.
 - The extension runs no app code (no `appCode`, scripts, viewers or workers):
   Epic's catalog can install it by default only so. UI goes in the panel.
+- Scenario's models are Unreal Canvas's own (its built-in Scenario provider):
+  the extension brings no provider or model and never sets `schemas.loadAs`,
+  which would let it replace that provider. Its one sign-in is the one the
+  panel reads with.

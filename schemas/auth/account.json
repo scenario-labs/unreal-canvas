@@ -3,7 +3,7 @@
   "id": "scenario.canvas.account",
   "scheme": "oauth2-authcode-pkce",
   "credentialKey": "scenario.canvas.account",
-  "label": "Scenario account",
+  "label": "Scenario panel",
   "oauth": {
     "discoveryUrl": "https://clerk.scenario.com/.well-known/openid-configuration",
     "scopes": "openid profile email offline_access",

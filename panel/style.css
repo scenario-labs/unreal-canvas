@@ -44,7 +44,6 @@ button.link { padding: 0; border: 0; background: none; color: var(--accent); cur
 .code { margin: 8px 0 10px; padding: 10px; border-radius: 8px; border: 1px dashed var(--line); background: var(--bg-deep); font: 600 20px/1 ui-monospace, Menlo, Consolas, monospace; letter-spacing: 0.12em; text-align: center; user-select: all; }
 #code-box { display: grid; gap: 8px; margin-top: 10px; }
 
-
 #search { width: 100%; padding: 6px 9px; border-radius: 6px; border: 1px solid var(--line); background: var(--bg-deep); }
 .kinds { display: flex; flex-wrap: wrap; gap: 4px; margin: 8px 0; }
 .kinds button { padding: 2px 9px; border-radius: 999px; border: 1px solid var(--line); background: none; color: var(--text-2); cursor: pointer; }
@@ -61,9 +60,6 @@ button.link { padding: 0; border: 0; background: none; color: var(--accent); cur
 #empty { margin-top: 12px; text-align: center; }
 
 .actions { position: fixed; left: 0; right: 0; bottom: 0; display: grid; gap: 6px; padding: 8px 12px; background: var(--bg); border-top: 1px solid var(--line); }
-#tab-models ul { margin: 0; padding: 0 0 0 16px; }
-#tab-models li { padding: 2px 0; }
-#all-models { margin-top: 12px; }
 
 #status { position: fixed; left: 0; right: 0; bottom: 78px; padding: 5px 12px; background: var(--bg); border-top: 1px solid var(--line); color: var(--text-2); pointer-events: none; }
 #signed-out:not([hidden]) ~ #status { bottom: 0; }

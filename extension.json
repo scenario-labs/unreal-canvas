@@ -2,17 +2,11 @@
   "manifestVersion": 1,
   "id": "scenario.canvas",
   "name": "Scenario",
-  "version": "0.2.1",
+  "version": "0.3.0",
   "publisher": "Scenario",
-  "description": "Every Scenario model in Unreal Canvas, signed in with your Scenario account: image, video, 3D, rigging and audio. With your Scenario library, credits and project.",
+  "description": "Your Scenario team and project, credits and library in Unreal Canvas: add your Scenario assets to the canvas, send cards to Scenario, and let agents do both. Scenario's models come with Unreal Canvas.",
   "icon": "icon.svg",
-  "unrealcanvas": ">=0.24.0",
-  "schemas": {
-    "loadAs": "plugin"
-  },
-  "namespaces": [
-    "scenario"
-  ],
+  "unrealcanvas": ">=1.2.0",
   "repository": {
     "url": "https://github.com/scenario-labs/unreal-canvas"
   },

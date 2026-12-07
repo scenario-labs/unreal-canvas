@@ -18,7 +18,7 @@ Read the Scenario help page first (`search_help` "Scenario"). Check what the use
 - `search-library` finds assets they made before;
 - `list_models` lists the Scenario models already in the Model menu. Every other public Scenario model is in the Model menu's *Browse models…*, which the user adds with one pick.
 
-If a tool answers that the user is signed out, tell them to sign in, in the Scenario panel or in Settings ▸ Model providers.
+If a tool answers that the user is signed out, tell them to sign in: on *Scenario panel* in Settings ▸ Providers, or in the Scenario panel. Scenario's models sign in on the Scenario provider, in Settings ▸ Providers too.
 
 ## Decision procedure
 1. Assets from Scenario: `search-library` with the user's words and a kind, then `add-to-canvas` with the ids they chose. Both are free.

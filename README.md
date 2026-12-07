@@ -1,9 +1,14 @@
 # Scenario for Unreal Canvas
 
-Every Scenario model in Unreal Canvas, the canvas Epic ships with Unreal Engine
-5.9, signed in with your Scenario account: images, video, 3D and audio, from
-Unreal Canvas's own prompt bar, Model menu and cards. It needs Unreal Canvas
-0.24.0 or later.
+Your Scenario team and project, credits and library in Unreal Canvas, the
+canvas Epic ships with Unreal Engine 5.9: add your Scenario assets to the
+canvas, send cards to Scenario, and let agents do both. It needs Unreal Canvas
+1.2.0 or later.
+
+Scenario's models come with Unreal Canvas: in *Settings ▸ Providers*, *Add
+provider ▸ Scenario* signs in with your Scenario account, and *Browse models…*
+in any Model menu lists Scenario's whole catalog. The extension adds no model
+and leaves that provider as Epic ships it.
 
 ## Install
 
@@ -14,33 +19,24 @@ install [Git](https://git-scm.com/downloads) first if you don't have it.
    repository*.
 2. Enter `https://github.com/scenario-labs/unreal-canvas` and install. Leave
    the tag empty to get the newest release.
-3. Press *Allow* on the Scenario row. The row lists what it allows: Scenario's
-   models load in place of Unreal Canvas's built-in Scenario provider.
-4. In *Settings ▸ Model providers*, press *Restart Unreal Canvas* on
-   *Scenario account*: a sign-in added while the app runs needs one restart.
-5. Press *Sign in* on *Scenario account*. Your browser opens Scenario's
-   sign-in page. There is no API key to paste.
-6. Open the Scenario panel from the left rail. From Unreal Canvas 1.3.0 it
-   shows your library with the sign-in above; sending cards to Scenario asks
-   the panel to sign in too. Before 1.3.0, sign in in the panel first.
+3. Press *Allow* on the Scenario row. The row lists what the panel asks for
+   and why.
+4. In *Settings ▸ Providers*, press *Sign in* on *Scenario panel* (under
+   *Other connections*). Your browser opens Scenario's sign-in page. There is
+   no API key to paste.
+5. Open the Scenario panel from the left rail and pick your team and project
+   at its top. Sending cards to Scenario asks the panel to sign in too.
 
 *Check for updates* in *Settings ▸ Extensions* finds newer releases.
 
 ## What it adds
 
-- **Every Scenario model, signed in.** In the Model menu of the prompt bar or
-  of a card, *Browse models…* (also in *Settings ▸ Model catalog*) lists
-  Scenario's whole public catalog, live, by kind: images, video, 3D, audio and
-  rigging. One pick adds a model to the Model menu, and it runs on your
-  Scenario account: Unreal Canvas makes the calls, keeps the sign-in in your
-  system's credential store and asks before a run spends. Unreal Canvas's own
-  pre-added Scenario models still use a Scenario API key.
 - **The Scenario panel** (left rail, and a button in the top bar):
   - the Scenario team and project to work in, at the top of the panel, kept
-    for your next sessions. Sending the pick with each run needs a change in
-    Unreal Canvas ([docs/ARCHITECTURE.md](docs/ARCHITECTURE.md)); until then a
-    run spends the credits of your default Scenario team, in its default
-    project;
+    for your next sessions. The panel's library and *Send to Scenario* use
+    them. Model runs don't yet: Unreal Canvas's Scenario models run in your
+    default Scenario team, in its default project
+    ([docs/ARCHITECTURE.md](docs/ARCHITECTURE.md));
   - your Scenario library, searchable by text and kind; *Add to canvas*
     brings assets in as cards;
   - *Send to Scenario* on a card's right-click menu, on a selection and in
@@ -51,15 +47,15 @@ install [Git](https://git-scm.com/downloads) first if you don't have it.
   and MCP clients can reach your Scenario library through them. None of them
   spends credits.
 
+The extension runs no app code: a panel page, commands, agent tools, a skill
+and a help page.
+
 ## Files
 
 | Path | What |
 | --- | --- |
-| `extension.json` | The manifest: capabilities with their reasons, outbound hosts, panel, commands, menus, agent tools |
-| `schemas/auth/account.json` | The Scenario sign-in (OAuth authorization code with PKCE, public client, port 38919) |
-| `schemas/providers/scenario.json` | The built-in Scenario provider, taken over: the sign-in, the catalog reader and the request every model sends, the key link |
-| `schemas/media/scenario-upload.json` | How a card's input reaches Scenario: an upload, whose asset id goes in the request (in place of the built-in one) |
-| `schemas/media-out/scenario-download.json` | How a result becomes a file: the job's asset, then its download (in place of the built-in one) |
+| `extension.json` | The manifest: capabilities with their reasons, outbound hosts, the sign-in the panel reads with, panel, commands, menus, agent tools |
+| `schemas/auth/account.json` | *Scenario panel*, the sign-in the panel reads with (OAuth authorization code with PKCE, public client, port 38919) |
 | `panel/` | The Scenario panel |
 | `skills/`, `help/` | A skill and a help page the assistant can look up |
 
@@ -86,10 +82,10 @@ To try a change, `python3 tools/canvas.py build --out <dir>` and copy
 `<dir>/scenario.canvas` into Unreal Canvas's drafts folder
 (`%APPDATA%\com.epicgames.unrealcanvas\extensions-dev\` on Windows). A draft
 reloads on each save; a sign-in added while the app runs needs one restart.
-A draft waits for *Allow model definitions* on its row, once. `--env FILE.json`
-points the build at another Scenario environment (`{"api", "issuer",
-"clientId", "app", "hosts"}`); keep such files out of the repository. `--zip` also writes the package that *Install ▾ ▸
-From a package file* takes.
+`--env FILE.json` points the build at another Scenario environment (`{"api",
+"issuer", "clientId", "app", "hosts"}`); keep such files out of the
+repository. `--zip` also writes the package that *Install ▾ ▸ From a package
+file* takes.
 
 To release, raise `version` in `extension.json`, merge to `main`, then tag that
 commit `v<version>` and push the tag. *Check for updates* finds it.

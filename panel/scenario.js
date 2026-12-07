@@ -309,7 +309,7 @@
    * The Scenario API, as the signed-in user. Every call carries the team and
    * project the panel uses, as an OAuth token needs; without them the API uses
    * the user's current team and its default project. Once probe() found that
-   * Unreal Canvas sends reads with the extension's sign-in (1.3.0 and later),
+   * Unreal Canvas sends reads with the extension's sign-in (1.2 and later),
    * every GET goes that way and only writes need the panel's own sign-in.
    *
    * @param {object} options
@@ -331,7 +331,7 @@
         const reply = await appGet(config.api + '/teams');
         appReads = reply.status >= 200 && reply.status < 300;
       } catch (error) {
-        // An app before 1.3.0 refuses the request, or sends it without the sign-in.
+        // Signed out of "Scenario panel": the app refuses the request, or sends it without the sign-in.
       }
       return appReads;
     }

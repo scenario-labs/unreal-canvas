@@ -2,11 +2,11 @@
 # Copyright (c) 2026 Scenario Inc. Licensed under the MIT License.
 """The Scenario extension for Unreal Canvas (the root of this repository): checks and builds.
 
-  check   the package follows the rules Unreal Canvas 0.24 loads extensions by:
-          ids under the extension's id, schemas that name only the sign-in,
-          provider and downloads the extension brings, the files the manifest
-          names, the bridge the panel loads, at most 8 outbound hosts. Stdlib
-          only, so CI runs it.
+  check   the package follows the rules Unreal Canvas 1.2 loads extensions by,
+          and this extension's own: no schema but the panel's sign-in, under
+          the extension's id and never loaded as a plugin's; the files the
+          manifest names; the bridge the panel loads; at most 8 outbound
+          hosts. Stdlib only, so CI runs it.
   build   copies the package, without this repository's development files, into
           DIR/<id>, and can point the copy at another Scenario environment.
           --zip also writes DIR/<id>-<version>.zip, the form Install > From a
@@ -48,23 +48,7 @@ VERSION_RE = re.compile(r"^\d+\.\d+\.\d+$")
 HOST_RE = re.compile(r"^(\*\.)?[a-z0-9-]+(\.[a-z0-9-]+)+$")
 PRIVATE_URL_RE = re.compile(r"https?://(localhost|127\.|10\.|192\.168\.|172\.(1[6-9]|2\d|3[01])\.)")
 MAX_HOSTS = 8
-# What each schema kind must hold (the guide's table, "A complete schemas/ folder for an extension").
-REQUIRED = {
-    "auth": ("id", "scheme", "credentialKey"),
-    "providers": ("id", "displayName"),
-    "media": ("id", "produces", "accepts", "auth", "transport", "version"),
-    "media-out": ("id", "consumes", "produces", "auth", "transport", "version"),
-    "models": ("id", "displayName", "category"),
-    "services": ("id", "category", "capabilities", "auth", "transport", "version"),
-}
-KINDS = {"auth": "auth", "providers": "provider", "media": "media", "media-out": "media-out", "models": "model", "services": "service"}
-CATEGORIES = {
-    "image-generator", "image-upscaler", "video-generator", "video-upscaler", "audio-generator", "mesh-generator",
-    "splat-generator", "texture-generator", "text-generator", "rigging", "depth-estimator",
-}
-PARAM_TYPES = {"seed", "count", "number", "slider", "toggle", "select", "text", "textArea", "aspectRatio", "resolution", "negativePrompt"}
 MENUS = {"app.toolbar", "canvas.insert", "canvas.pane", "card.context", "selection.context", "viewer.toolbar"}
-# Model ids this extension runs, read from a service's submit URL.
 
 
 def load_json(path, problems):
@@ -77,14 +61,6 @@ def load_json(path, problems):
 
 def rel(path, package):
     return path.relative_to(package).as_posix()
-
-
-def schema_files(package):
-    for folder in sorted(KINDS):
-        directory = package / "schemas" / folder
-        if directory.is_dir():
-            for path in sorted(directory.glob("*.json")):
-                yield folder, path
 
 
 def walk_strings(value):
@@ -127,7 +103,7 @@ def check(package=PACKAGE):
         if not capability.get("reason"):
             problems.append(f"{where}: capability {capability.get('service')} has no reason for the user to read")
 
-    # Unreal Canvas 1.3.0 sends the panel's reads with these sign-ins: each must be one of the package's.
+    # Unreal Canvas sends the panel's reads with these sign-ins (from 1.2): each must be one of the package's.
     auth_ids = {json.loads(path.read_text(encoding="utf-8")).get("id") for path in (package / "schemas" / "auth").glob("*.json")}
     for sign_in in (manifest.get("networking") or {}).get("readsWithSignIn", []):
         if sign_in not in auth_ids:
@@ -140,7 +116,10 @@ def check(package=PACKAGE):
             problems.append(f"{where}: outbound host '{host}' is not a host name")
 
     contributions = manifest.get("contributions") or {}
-    for kind in ("panels", "commands", "tools", "cards"):
+    # Epic installs by default only an extension that runs no app code: UI goes in the panel.
+    if manifest.get("appCode") or contributions.get("cards"):
+        problems.append(f"{where}: appCode and card types run app code, which rules out a default install")
+    for kind in ("panels", "commands", "tools"):
         seen = set()
         for item in contributions.get(kind, []):
             cid = item.get("id", "")
@@ -177,76 +156,44 @@ def check(package=PACKAGE):
         if not tool.get("description") or not isinstance(tool.get("inputSchema"), dict):
             problems.append(f"{where}: tool {tool.get('id')} needs a description and an inputSchema")
 
-    # Schemas: what the app refuses in an extension that only adds. With "schemas": {"loadAs": "plugin"}
-    # they load as a plugin's: any id (a built-in's takes its place), built-in sign-ins, order and sync.
-    as_plugin = (manifest.get("schemas") or {}).get("loadAs") == "plugin"
-    declared = {folder: {} for folder in KINDS}
-    schemas = []
-    for folder, path in schema_files(package):
+    # Schemas: only the sign-in the panel reads with. Scenario's models, provider, uploads and
+    # downloads are Unreal Canvas's own. Loaded as a plugin's, an extension's schemas could take
+    # their place, and Epic installs by default only an extension that adds.
+    if (manifest.get("schemas") or {}).get("loadAs"):
+        problems.append(f"{where}: schemas.loadAs would let the extension replace Unreal Canvas's own schemas; it only adds")
+    schemas = package / "schemas"
+    for path in sorted(schemas.rglob("*.json")) if schemas.is_dir() else []:
+        name = rel(path, package)
+        if path.parent != schemas / "auth":
+            problems.append(f"{name}: the extension brings only its sign-in (schemas/auth); Scenario's models are Unreal Canvas's own")
+            continue
         data = load_json(path, problems)
         if not isinstance(data, dict):
             continue
-        name = rel(path, package)
-        schemas.append((folder, name, data))
-        if data.get("kind") != KINDS[folder]:
-            problems.append(f"{name}: kind is '{data.get('kind')}', the folder holds '{KINDS[folder]}'")
-        for key in REQUIRED[folder]:
+        if data.get("kind") != "auth":
+            problems.append(f"{name}: kind is '{data.get('kind')}', schemas/auth holds 'auth'")
+        for key in ("id", "scheme", "credentialKey"):
             if key not in data:
                 problems.append(f"{name}: {key} is missing")
         sid = str(data.get("id", ""))
-        if not SCHEMA_ID_RE.match(sid) or not (as_plugin or sid.startswith(ext_id + ".")):
+        if not SCHEMA_ID_RE.match(sid) or not sid.startswith(ext_id + "."):
             problems.append(f"{name}: id '{sid}' must start with '{ext_id}.'")
-        if sid in declared[folder]:
-            problems.append(f"{name}: id '{sid}' is also declared by {declared[folder][sid]}")
-        declared[folder][sid] = name
-        for forbidden in () if as_plugin else ("order", "defaults", "group", "usagePolicy"):
+        if not str(data.get("credentialKey", "")).startswith(ext_id + "."):
+            problems.append(f"{name}: credentialKey must start with '{ext_id}.'")
+        for forbidden in ("order", "defaults", "group", "usagePolicy", "routes", "legacyCredentialNames", "signIn"):
             if forbidden in data:
-                problems.append(f"{name}: an extension's schema may not set {forbidden}")
+                problems.append(f"{name}: an extension's sign-in may not set {forbidden}")
+        oauth = data.get("oauth") or {}
+        if data.get("scheme") == "oauth2-authcode-pkce":
+            if not oauth.get("discoveryUrl") or not (oauth.get("clientId") or oauth.get("clientRegistration") == "public"):
+                problems.append(f"{name}: a sign-in needs oauth.discoveryUrl and a public clientId")
+            if "clientSecret" in oauth:
+                problems.append(f"{name}: a sign-in profile never holds a client secret")
         for text in walk_strings(data):
             if PRIVATE_URL_RE.match(text):
                 problems.append(f"{name}: names an address on this computer or a private network ({text})")
             elif text.startswith("http://"):
                 problems.append(f"{name}: plain http address {text}")
-
-    outputs_handled = {d.get("consumes") for f, _, d in schemas if f == "media-out"}
-    uploads_handled = {d.get("produces") for f, _, d in schemas if f == "media"}
-    for folder, name, data in schemas:
-        auth = data.get("auth") or data.get("defaultAuth")
-        if auth and auth != "none" and auth not in declared["auth"] and not as_plugin:
-            problems.append(f"{name}: names sign-in '{auth}', which the extension does not bring")
-        if folder == "auth":
-            if not as_plugin and not str(data.get("credentialKey", "")).startswith(ext_id + "."):
-                problems.append(f"{name}: credentialKey must start with '{ext_id}.'")
-            oauth = data.get("oauth") or {}
-            if data.get("scheme") == "oauth2-authcode-pkce":
-                if not oauth.get("discoveryUrl") or not (oauth.get("clientId") or oauth.get("clientRegistration") == "public"):
-                    problems.append(f"{name}: a sign-in needs oauth.discoveryUrl and a public clientId")
-                if "clientSecret" in oauth:
-                    problems.append(f"{name}: a sign-in profile never holds a client secret")
-            for forbidden in () if as_plugin else ("routes", "legacyCredentialNames", "signIn"):
-                if forbidden in data:
-                    problems.append(f"{name}: an extension's sign-in may not set {forbidden}")
-        if folder == "services":
-            if data.get("provider") and data["provider"] not in declared["providers"] and not as_plugin:
-                problems.append(f"{name}: provider '{data['provider']}' is not one the extension brings")
-            if data.get("category") not in CATEGORIES:
-                problems.append(f"{name}: category '{data.get('category')}' is not one the app runs")
-            for param in data.get("params", []):
-                if param.get("type") not in PARAM_TYPES:
-                    problems.append(f"{name}: param {param.get('key')} has type '{param.get('type')}', not a UI type the app draws")
-            for fmt in (data.get("outputMediaRequirements") or {}).values():
-                if fmt not in outputs_handled:
-                    problems.append(f"{name}: output format '{fmt}' has no schemas/media-out file")
-            for fmt in (data.get("mediaRequirements") or {}).values():
-                if fmt not in uploads_handled:
-                    problems.append(f"{name}: input format '{fmt}' has no schemas/media file")
-            transport = data.get("transport") or {}
-            if transport.get("kind") == "rest-poll":
-                for key in ("submit", "poll", "outputs"):
-                    if key not in transport:
-                        problems.append(f"{name}: a rest-poll transport needs {key}")
-            if transport.get("kind") in {"comfyui", "local-worker"}:
-                problems.append(f"{name}: transport {transport['kind']} is not one this extension uses")
     return problems
 
 
