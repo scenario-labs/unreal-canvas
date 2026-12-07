@@ -347,11 +347,16 @@
       return config.api + path + (text ? '?' + text : '');
     }
 
-    async function send(method, target, body) {
-      if (method === 'GET' && appReads) {
-        const reply = await appGet(target);
-        if (reply.status !== 401) return reply;
-        // Signed out of Unreal Canvas: reads fall back to the panel's own sign-in.
+    async function send(method, target, body, own) {
+      if (method === 'GET' && appReads && !own) {
+        let reply;
+        try {
+          reply = await appGet(target);
+        } catch (error) {
+          // The app refused the read: fall back to the panel's own sign-in, as for a 401.
+        }
+        if (reply && reply.status !== 401) return reply;
+        // Signed out of "Scenario panel": reads fall back to the panel's own sign-in.
         appReads = false;
       }
       let token = await auth.accessToken();
@@ -369,9 +374,10 @@
       return reply;
     }
 
-    async function call(method, path, { query, body, scoped = true } = {}) {
+    /** `own`: a read that must use the panel's own sign-in, such as the status of an upload it started. */
+    async function call(method, path, { query, body, scoped = true, own = false } = {}) {
       const target = scoped ? url(path, query) : config.api + path;
-      const reply = await send(method, target, body);
+      const reply = await send(method, target, body, own);
       if (reply.status < 200 || reply.status >= 300) {
         const json = reply.json || {};
         const message = json.reason || json.message || json.error || 'Scenario answered HTTP ' + reply.status + '.';
@@ -442,7 +448,7 @@
         if (error.status !== 400 && error.status !== 404) throw error;
       }
       for (let attempt = 0; attempt < 60; attempt += 1) {
-        const json = await call('GET', '/uploads/' + encodeURIComponent(ticket.id));
+        const json = await call('GET', '/uploads/' + encodeURIComponent(ticket.id), { own: true });
         const state = (json && json.upload) || {};
         if (state.entityId) return state.entityId;
         if (state.status === 'failed') {

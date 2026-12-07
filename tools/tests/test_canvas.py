@@ -55,6 +55,10 @@ class CanvasPackageTest(unittest.TestCase):
         self.assertIn("id 'scenario-account' must start with 'scenario.canvas.'", problems)
         self.assertIn("credentialKey must start with 'scenario.canvas.'", problems)
 
+    def test_an_unreadable_sign_in_is_a_problem_not_a_crash(self):
+        (self.package / ACCOUNT).write_text("{", encoding="utf-8")
+        self.assertIn("account.json: not valid JSON", self.problems())
+
     def test_a_sign_in_never_holds_a_secret(self):
         self.edit(ACCOUNT, lambda d: d["oauth"].update(clientSecret="x"))
         self.assertIn("never holds a client secret", self.problems())
@@ -87,6 +91,7 @@ class CanvasPackageTest(unittest.TestCase):
         account = json.loads((out / ACCOUNT).read_text(encoding="utf-8"))
         self.assertEqual(account["oauth"]["clientId"], "client-test")
         self.assertEqual(account["oauth"]["discoveryUrl"], "https://id.test.example.com/.well-known/openid-configuration")
+        self.assertEqual(account["proxyOrigins"], ["https://api.test.example.com"])
         config = (out / "panel" / "config.js").read_text(encoding="utf-8")
         self.assertIn("api: 'https://api.test.example.com/v1'", config)
         self.assertIn("clientId: 'client-test'", config)

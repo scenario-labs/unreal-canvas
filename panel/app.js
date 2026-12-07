@@ -576,7 +576,7 @@
 
   // Signed in on "Scenario panel" in Settings ▸ Providers while this panel waited: read with it from then on.
   window.addEventListener('focus', async () => {
-    if ($('signed-out').hidden || state.flow) return;
+    if (api.readsWithAppSignIn() || state.flow) return;
     if (await api.probe()) {
       await auth.keepInMemory();
       await showSignedIn();

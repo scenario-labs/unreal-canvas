@@ -104,7 +104,11 @@ def check(package=PACKAGE):
             problems.append(f"{where}: capability {capability.get('service')} has no reason for the user to read")
 
     # Unreal Canvas sends the panel's reads with these sign-ins (from 1.2): each must be one of the package's.
-    auth_ids = {json.loads(path.read_text(encoding="utf-8")).get("id") for path in (package / "schemas" / "auth").glob("*.json")}
+    auth_ids = set()
+    for path in sorted((package / "schemas" / "auth").glob("*.json")):
+        data = load_json(path, [])  # the schemas check below reports a file it cannot read
+        if isinstance(data, dict) and isinstance(data.get("id"), str):
+            auth_ids.add(data["id"])
     for sign_in in (manifest.get("networking") or {}).get("readsWithSignIn", []):
         if sign_in not in auth_ids:
             problems.append(f"{where}: networking.readsWithSignIn names {sign_in}, which no schemas/auth file declares")
@@ -209,11 +213,17 @@ def environment(args):
     return env
 
 
+def origin(url):
+    return "/".join(url.split("/")[:3])
+
+
 def retarget(out, env):
     """Points a built copy at another Scenario environment."""
     replacements = []
     if env.get("api"):
         replacements.append((PROD_API, env["api"]))
+        # The sign-in's proxyOrigins names the API's origin alone.
+        replacements.append((origin(PROD_API), origin(env["api"])))
     if env.get("issuer"):
         replacements.append((PROD_ISSUER + DISCOVERY, env["issuer"] + DISCOVERY))
         replacements.append((PROD_ISSUER, env["issuer"]))

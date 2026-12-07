@@ -182,14 +182,16 @@ test("an app that refuses or strips the sign-in leaves reads on the panel's own 
   }
 });
 
-test("signed out of the app mid-session, a read falls back to the panel's own sign-in", async () => {
-  const replies = [{ status: 200, json: { teams: [] } }, { status: 401, json: {} }];
-  const sent = [];
-  const api = S.createApi({ config, auth: fakeAuth(), put: async () => ({}), appGet: async () => replies.shift(), request: async (url, init) => { sent.push(init); return { status: 200, json: { teams: [{ id: "t" }] } }; } });
-  await api.probe();
-  assert.deepEqual(await api.teams(), [{ id: "t" }]);
-  assert.equal(sent.length, 1);
-  assert.equal(api.readsWithAppSignIn(), false);
+test("signed out of the app mid-session, or refused by it, a read falls back to the panel's own sign-in", async () => {
+  for (const second of [async () => ({ status: 401, json: {} }), async () => { throw new Error("NotGranted"); }]) {
+    const replies = [async () => ({ status: 200, json: { teams: [] } }), second];
+    const sent = [];
+    const api = S.createApi({ config, auth: fakeAuth(), put: async () => ({}), appGet: async () => replies.shift()(), request: async (url, init) => { sent.push(init); return { status: 200, json: { teams: [{ id: "t" }] } }; } });
+    await api.probe();
+    assert.deepEqual(await api.teams(), [{ id: "t" }]);
+    assert.equal(sent.length, 1);
+    assert.equal(api.readsWithAppSignIn(), false);
+  }
 });
 
 test("an API refusal comes back with Scenario's reason", async () => {
@@ -231,6 +233,27 @@ test("an upload puts the bytes, completes it, and waits for the asset id", async
   assert.equal(puts[0].options.contentType, "image/png");
   assert.match(calls[1].url, /\/uploads\/upload-1\/action/);
   assert.deepEqual(JSON.parse(calls[1].init.body), { action: "complete" });
+});
+
+test("an upload's status is read with the sign-in that started it, even when reads go through the app", async () => {
+  const replies = [
+    { status: 200, json: { upload: { id: "upload-1", parts: [{ number: 1, url: "https://bucket.example.com/part-1" }] } } },
+    { status: 200, json: {} },
+    { status: 200, json: { upload: { status: "imported", entityId: "asset_new" } } },
+  ];
+  const calls = [];
+  const appReads = [];
+  const api = S.createApi({
+    config, auth: fakeAuth(),
+    appGet: async (url) => { appReads.push(url); return { status: 200, json: { teams: [] } }; },
+    request: async (url, init) => { calls.push({ url, init }); return replies.shift(); },
+    put: async () => ({ status: 200 }), wait: async () => {},
+  });
+  assert.equal(await api.probe(), true);
+  assert.equal(await api.upload({ name: "a.png", data: new ArrayBuffer(1), contentType: "image/png", kind: "image" }), "asset_new");
+  assert.equal(appReads.length, 1, "only the probe read through the app");
+  assert.match(calls[2].url, /\/uploads\/upload-1(\?|$)/);
+  assert.equal(calls[2].init.headers.Authorization, "Bearer stale");
 });
 
 test("a failed import is reported with its reason", async () => {
