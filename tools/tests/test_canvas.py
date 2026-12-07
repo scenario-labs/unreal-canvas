@@ -75,6 +75,12 @@ class CanvasPackageTest(unittest.TestCase):
         self.edit("extension.json", lambda d: d["contributions"].update(menus={"app.toolbar": [{"command": "nope"}]}))
         self.assertIn("names command 'nope'", self.problems())
 
+    def test_every_sign_in_is_one_the_panel_reads_with(self):
+        account = json.loads((self.package / ACCOUNT).read_text(encoding="utf-8"))
+        account.update(id="scenario.canvas.other", credentialKey="scenario.canvas.other")
+        (self.package / "schemas" / "auth" / "other.json").write_text(json.dumps(account), encoding="utf-8")
+        self.assertIn("sign-in scenario.canvas.other is not one the panel reads with", self.problems())
+
     def test_reads_with_sign_in_must_name_a_sign_in_of_the_package(self):
         self.edit("extension.json", lambda d: d["networking"].update(readsWithSignIn=["scenario-account"]))
         self.assertIn("readsWithSignIn names scenario-account", self.problems())

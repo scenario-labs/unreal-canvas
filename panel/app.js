@@ -33,7 +33,9 @@
   }
 
   const api = S.createApi({ config, appGet });
-  const state = { teams: [], teamId: '', projectId: '' };
+  const state = { teams: [], teamId: '', projectId: '', loaded: false };
+  // Each load gets a number; a load that a newer one superseded changes nothing.
+  let loads = 0;
 
   function say(text, tone) {
     $('status').textContent = text || '';
@@ -68,23 +70,29 @@
   }
 
   async function load() {
+    const run = ++loads;
     try {
-      state.teams = await api.teams();
+      const teams = await api.teams();
+      const saved = (await storage.get('workspace')) || {};
+      if (run !== loads) return;
+      state.teams = teams;
+      const team = teams.find((t) => t.id === saved.teamId) || teams[0];
+      state.teamId = team ? team.id : '';
+      const projects = (team && team.projects) || [];
+      state.projectId = projects.some((p) => p.id === saved.projectId) ? saved.projectId : S.defaultProject(team);
+      fill();
+      await store();
+      if (run !== loads) return;
+      state.loaded = true;
+      $('signed-out').hidden = true;
+      $('signed-in').hidden = false;
+      say('');
     } catch (error) {
+      if (run !== loads) return;
+      state.loaded = false;
       showSignedOut();
-      if (error.code !== 'SignedOut') say(error.message, 'error');
-      return;
+      if (error.code !== 'SignedOut') say((error && error.message) || String(error), 'error');
     }
-    const saved = (await storage.get('workspace')) || {};
-    const team = state.teams.find((t) => t.id === saved.teamId) || state.teams[0];
-    state.teamId = team ? team.id : '';
-    const projects = (team && team.projects) || [];
-    state.projectId = projects.some((p) => p.id === saved.projectId) ? saved.projectId : S.defaultProject(team);
-    fill();
-    await store();
-    $('signed-out').hidden = true;
-    $('signed-in').hidden = false;
-    say('');
   }
 
   $('team').addEventListener('change', async () => {
@@ -100,8 +108,8 @@
   });
 
   bridge.ready.then(load);
-  // Signed in on "Scenario panel" in Settings ▸ Providers while this panel waited.
+  // Signed in on "Scenario panel" in Settings ▸ Providers while this panel waited, or a load failed: try again.
   window.addEventListener('focus', () => {
-    if (!$('signed-out').hidden) load();
+    if (!state.loaded) load();
   });
 })();
