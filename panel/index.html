@@ -10,44 +10,21 @@
 <body>
 <header id="top">
   <div class="brand"><img src="../icon.svg" alt=""><span>Scenario</span></div>
-  <div id="account" hidden>
-    <button id="menu-button" type="button" class="chip icon" aria-haspopup="true" aria-expanded="false" title="Account">⋯</button>
-  </div>
 </header>
-<div id="workspace" class="workspace" hidden>
-  <label>Team <select id="team"></select></label>
-  <label>Project <select id="project"></select></label>
-</div>
-<div id="panel-sign-in" class="note" hidden>
-  <span>Sending cards to Scenario needs this panel to sign in too.</span>
-  <button id="sign-in-panel" type="button" class="link">Sign in</button>
-</div>
-<div id="menu" class="menu" hidden>
-  <div id="who" class="muted"></div>
-  <button id="plans" type="button" class="link">Get more credits</button>
-  <button id="sign-out" type="button" class="link">Sign out</button>
-</div>
 
 <section id="signed-out" hidden>
-  <h1>Sign in to Scenario</h1>
-  <p class="muted">Pick the Scenario team and project to work in, and send cards to your Scenario library.</p>
-  <button id="sign-in" type="button" class="primary">Sign in</button>
-  <div id="code-box" hidden>
-    <p>Enter this code on the Scenario page that opens in your browser:</p>
-    <div id="user-code" class="code"></div>
-    <p class="muted small">No page opened? Go to <span id="verify-url" class="url"></span> in your browser.</p>
-    <button id="open-page" type="button" class="secondary">Open the sign-in page again</button>
-    <button id="cancel" type="button" class="link">Cancel</button>
-  </div>
-  <p class="muted small">Or press <i>Sign in</i> on <b>Scenario panel</b> in <b>Settings ▸ Providers</b>: this panel then lists your teams and projects without signing in here. Scenario's models use <b>Scenario account</b>, in the same place.</p>
+  <p>Press <b>Sign in</b> on <b>Scenario panel</b> in <b>Settings ▸ Providers</b>, under <b>Other connections</b>, to list your Scenario teams and projects here.</p>
 </section>
 
 <section id="signed-in" hidden>
-  <p class="muted"><b>Send to Scenario</b> puts cards in the project above: on a card's right-click menu (<b>More</b>), on a selection, in the viewer, or with the button below.</p>
-  <button id="send" type="button" class="primary" title="Upload the cards selected on the canvas to your Scenario library">Send selection to Scenario</button>
-  <p class="muted small">Your Scenario library and credits are in <b>Library</b> (left rail), location <b>Scenario</b>.</p>
+  <div class="workspace">
+    <label>Team <select id="team"></select></label>
+    <label>Project <select id="project"></select></label>
+  </div>
+  <p class="muted">This panel keeps the project you pick, ready for Unreal Canvas to send with each Scenario run. Until it does, runs go to your default Scenario team and project.</p>
 </section>
 
+<p class="muted small">Your Scenario library and credits are in <b>Library</b> (left rail), location <b>Scenario</b>.</p>
 <div id="status" role="status"></div>
 <script src="config.js"></script>
 <script src="scenario.js"></script>
