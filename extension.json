@@ -2,9 +2,9 @@
   "manifestVersion": 1,
   "id": "scenario.canvas",
   "name": "Scenario",
-  "version": "0.3.0",
+  "version": "0.4.0",
   "publisher": "Scenario",
-  "description": "Your Scenario team and project, credits and library in Unreal Canvas: add your Scenario assets to the canvas, send cards to Scenario, and let agents do both. Scenario's models come with Unreal Canvas.",
+  "description": "Pick the Scenario team and project to work in, send cards to your Scenario library, and let agents search it, add its assets to the canvas and read your credits. Scenario's models and library come with Unreal Canvas.",
   "icon": "icon.svg",
   "unrealcanvas": ">=1.2.0",
   "repository": {
@@ -35,12 +35,12 @@
       "methods": [
         "import"
       ],
-      "reason": "Bring assets from your Scenario library onto the canvas"
+      "reason": "Let agents bring assets from your Scenario library onto the canvas"
     },
     {
       "service": "unrealcanvas.net",
       "version": "^1",
-      "reason": "Read your Scenario teams, credits and library, sign in to Scenario, and download thumbnails and assets from your library"
+      "reason": "Read your Scenario teams and credits, sign in to Scenario, and download the assets agents add to the canvas"
     },
     {
       "service": "unrealcanvas.storage",
@@ -96,29 +96,12 @@
             }
           }
         }
-      },
-      {
-        "id": "browse",
-        "title": "Add from Scenario library",
-        "run": {
-          "message": {
-            "panel": "main",
-            "data": {
-              "action": "library"
-            }
-          }
-        }
       }
     ],
     "menus": {
       "app.toolbar": [
         {
           "command": "open"
-        }
-      ],
-      "canvas.pane": [
-        {
-          "command": "browse"
         }
       ],
       "card.context": [

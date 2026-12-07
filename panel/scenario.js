@@ -259,10 +259,6 @@
     return Math.max(0, total - Math.min(used, total));
   }
 
-  function formatCredits(value) {
-    const rounded = Math.round(value * 100) / 100;
-    return rounded.toLocaleString('en-US', { maximumFractionDigits: 2 });
-  }
 
   /** image, video, 3d or audio, from the asset's kind or its MIME type. */
   function assetKind(asset) {
@@ -277,12 +273,6 @@
     return kind || 'file';
   }
 
-  function thumbnailUrl(asset) {
-    if (!asset) return '';
-    if (asset.thumbnail && typeof asset.thumbnail === 'object' && asset.thumbnail.url) return asset.thumbnail.url;
-    if (typeof asset.thumbnail === 'string' && asset.thumbnail) return asset.thumbnail;
-    return assetKind(asset) === 'image' ? asset.url || '' : '';
-  }
 
   const KIND_NAMES = { image: 'image', video: 'video', '3d': '3D model', audio: 'sound' };
 
@@ -467,10 +457,8 @@
     createAuth,
     createApi,
     remainingCredits,
-    formatCredits,
     assetKind,
     assetTitle,
-    thumbnailUrl,
     fileNameFor,
     contentTypeFor,
     jwtClaims,

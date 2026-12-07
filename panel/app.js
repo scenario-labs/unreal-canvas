@@ -1,9 +1,10 @@
 // Copyright (c) 2026 Scenario Inc. Licensed under the MIT License.
 //
-// The Scenario panel: sign-in, the Scenario library (search, thumbnails, add
-// to the canvas), sending cards to Scenario, credits, the commands of
-// extension.json and the tools agents call. Scenario's own rules live in
-// scenario.js.
+// The Scenario panel: sign-in, the Scenario team and project to work in,
+// sending cards to Scenario, the commands of extension.json and the tools
+// agents call (library search, add to canvas, send, credits). Unreal Canvas's
+// own Library shows the Scenario library and credits. Scenario's own rules
+// live in scenario.js.
 (function () {
   'use strict';
 
@@ -74,15 +75,9 @@
     teams: [],
     teamId: '',
     projectId: '',
-    kind: '',
-    query: '',
-    next: null,
-    items: [],
     byId: new Map(),
-    selected: new Set(),
     flow: null,
     abort: null,
-    generation: 0,
   };
 
   const auth = S.createAuth({ config, postForm, storage });
@@ -98,7 +93,7 @@
     if (error && error.code === 'SignedOut') {
       if (api.readsWithAppSignIn()) {
         $('panel-sign-in').hidden = false;
-        return 'Sending to Scenario and searching by text need this panel to sign in too.';
+        return 'Sending to Scenario needs this panel to sign in too.';
       }
       showSignedOut();
       return 'Sign in to Scenario.';
@@ -176,16 +171,15 @@
     if (api.readsWithAppSignIn()) {
       $('who').textContent = WITH_APP;
       showPanelSignInOffer();
-      say('This panel signed out. It still reads your library with your Unreal Canvas sign-in.');
+      say('This panel signed out. It still lists your teams and projects with your Unreal Canvas sign-in.');
       return;
     }
     state.teams = [];
-    state.items = [];
     showSignedOut();
     say('Signed out.');
   });
 
-  // Account: who, team, project, credits ------------------------------------
+  // Account: who, team, project ----------------------------------------------
 
   const WITH_APP = 'Signed in with Unreal Canvas';
 
@@ -198,7 +192,6 @@
     $('panel-sign-in').hidden = !!session || !api.readsWithAppSignIn();
     $('who').textContent = session && session.email ? 'Signed in as ' + session.email : api.readsWithAppSignIn() ? WITH_APP : 'Signed in';
     await loadTeams();
-    await Promise.all([refreshCredits(), reload()]);
   }
 
   function defaultProject(team) {
@@ -240,40 +233,21 @@
     await storage.set('projectId', state.projectId);
   }
 
-  async function saveWorkspace() {
-    await storeWorkspace();
-    await Promise.all([refreshCredits(), reload()]);
-  }
-
   $('team').addEventListener('change', async () => {
     state.teamId = $('team').value;
     state.projectId = defaultProject(state.teams.find((t) => t.id === state.teamId));
     fillWorkspace();
-    await saveWorkspace();
+    await storeWorkspace();
   });
 
   $('project').addEventListener('change', async () => {
     state.projectId = $('project').value;
-    await saveWorkspace();
+    await storeWorkspace();
   });
 
-  async function refreshCredits() {
-    if (!state.teamId) return null;
-    try {
-      const credits = await api.credits(state.teamId);
-      $('credits').textContent = S.formatCredits(credits.remaining) + ' CU';
-      return credits;
-    } catch (error) {
-      $('credits').textContent = 'CU';
-      return null;
-    }
-  }
-
-  function openPlans() {
+  $('plans').addEventListener('click', () => {
     call('ui', 'openExternal', { url: config.app + '/pricing' }).catch((error) => say(explain(error), 'error'));
-  }
-  $('credits').addEventListener('click', openPlans);
-  $('plans').addEventListener('click', openPlans);
+  });
 
   $('menu-button').addEventListener('click', () => {
     const open = $('menu').hidden;
@@ -281,127 +255,7 @@
     $('menu-button').setAttribute('aria-expanded', String(open));
   });
 
-  // Library -------------------------------------------------------------------
-
-  const thumbs = new Map();
-  const waiting = [];
-  let loadingThumbs = 0;
-
-  function pumpThumbs() {
-    while (loadingThumbs < 4 && waiting.length) {
-      const { asset, img } = waiting.shift();
-      loadingThumbs += 1;
-      net(S.thumbnailUrl(asset))
-        .then((reply) => {
-          if (reply.status !== 200) return;
-          const url = URL.createObjectURL(new Blob([reply.data]));
-          thumbs.set(asset.id, url);
-          img.src = url;
-        })
-        .catch(() => {})
-        .finally(() => {
-          loadingThumbs -= 1;
-          pumpThumbs();
-        });
-    }
-  }
-
-  const onScreen = new IntersectionObserver((entries) => {
-    entries.forEach((entry) => {
-      if (!entry.isIntersecting) return;
-      onScreen.unobserve(entry.target);
-      const asset = state.byId.get(entry.target.dataset.id);
-      const img = entry.target.querySelector('img');
-      if (asset && img && !img.src) {
-        waiting.push({ asset, img });
-        pumpThumbs();
-      }
-    });
-  });
-
-  const KIND_LABELS = { image: 'Image', video: 'Video', '3d': '3D', audio: 'Audio' };
-
-  function tile(asset) {
-    const box = document.createElement('button');
-    box.type = 'button';
-    box.className = 'tile' + (state.selected.has(asset.id) ? ' selected' : '');
-    box.dataset.id = asset.id;
-    const kind = S.assetKind(asset);
-    const title = S.assetTitle(asset);
-    box.title = title;
-    if (S.thumbnailUrl(asset)) {
-      const img = document.createElement('img');
-      img.alt = '';
-      if (thumbs.has(asset.id)) img.src = thumbs.get(asset.id);
-      box.append(img);
-      if (!thumbs.has(asset.id)) onScreen.observe(box);
-    } else {
-      const glyph = document.createElement('div');
-      glyph.className = 'glyph';
-      glyph.textContent = KIND_LABELS[kind] || kind;
-      box.append(glyph);
-    }
-    const badge = document.createElement('span');
-    badge.className = 'badge';
-    badge.textContent = KIND_LABELS[kind] || kind;
-    if (kind !== 'image') box.append(badge);
-    box.addEventListener('click', () => {
-      if (state.selected.has(asset.id)) state.selected.delete(asset.id);
-      else state.selected.add(asset.id);
-      box.classList.toggle('selected');
-      updateAddButton();
-    });
-    box.addEventListener('dblclick', () => add([asset.id]));
-    return box;
-  }
-
-  function updateAddButton() {
-    const n = state.selected.size;
-    $('add').disabled = n === 0;
-    $('add').textContent = n > 1 ? 'Add ' + n + ' to canvas' : 'Add to canvas';
-  }
-
-  async function page(more) {
-    const generation = state.generation;
-    const next = more ? state.next : undefined;
-    const result = state.query
-      ? await api.search({ query: state.query, kind: state.kind, offset: next || 0 })
-      : await api.assets({ kind: state.kind, pageToken: next });
-    if (generation !== state.generation) return;
-    result.assets.forEach((asset) => state.byId.set(asset.id, asset));
-    state.items = (more ? state.items : []).concat(result.assets);
-    state.next = result.next || null;
-    $('grid').replaceChildren(...state.items.map(tile));
-    $('more').hidden = !state.next;
-    $('empty').hidden = state.items.length > 0;
-  }
-
-  async function reload() {
-    state.generation += 1;
-    state.selected.clear();
-    updateAddButton();
-    $('grid').replaceChildren();
-    $('empty').hidden = true;
-    say('Loading your library…');
-    try {
-      await page(false);
-      say('');
-    } catch (error) {
-      say(explain(error), 'error');
-    }
-  }
-
-  $('more').addEventListener('click', () => page(true).catch((error) => say(explain(error), 'error')));
-  $('search-form').addEventListener('submit', (event) => {
-    event.preventDefault();
-    state.query = $('search').value.trim();
-    reload();
-  });
-  document.querySelectorAll('#kinds [data-kind]').forEach((chip) => chip.addEventListener('click', () => {
-    document.querySelectorAll('#kinds [data-kind]').forEach((other) => other.classList.toggle('on', other === chip));
-    state.kind = chip.dataset.kind;
-    reload();
-  }));
+  // Adding Scenario assets to the canvas (the add-to-canvas tool) ------------
 
   /** Downloads Scenario assets and imports them into the app's library: they land as cards on the canvas in front. */
   async function addToCanvas(ids) {
@@ -423,24 +277,6 @@
     }
     return result;
   }
-
-  async function add(ids) {
-    if (!ids.length) return;
-    $('add').disabled = true;
-    say('Adding ' + ids.length + ' asset' + (ids.length === 1 ? '' : 's') + ' to the canvas…');
-    try {
-      const result = await addToCanvas(ids);
-      const n = ((result && result.cardIds) || []).length;
-      state.selected.clear();
-      document.querySelectorAll('.tile.selected').forEach((t) => t.classList.remove('selected'));
-      if (n) say('Added ' + n + ' card' + (n === 1 ? '' : 's') + ' to the canvas.', 'ok');
-    } catch (error) {
-      say(explain(error), 'error');
-    } finally {
-      updateAddButton();
-    }
-  }
-  $('add').addEventListener('click', () => add(Array.from(state.selected)));
 
   // Sending cards to Scenario -------------------------------------------------
 
@@ -470,8 +306,6 @@
     try {
       const { assetIds, skipped } = await sendCards(canvasId, cards);
       const n = assetIds.length;
-      // The library shows the new assets first; reload before saying so, or the reload clears the message.
-      if (n && !state.query) await reload();
       say(n ? 'Sent ' + n + ' card' + (n === 1 ? '' : 's') + ' to your Scenario library.' + (skipped ? ' ' + skipped + ' had no image, video, sound or 3D model.' : '')
         : 'Nothing to send: pick cards with an image, video, sound or 3D model.', n ? 'ok' : '');
     } catch (error) {
@@ -497,11 +331,7 @@
       say('Sign in to Scenario first.');
       return;
     }
-    if (action === 'send') {
-      await sendAndSay(context && context.canvasId, context && context.cards);
-    } else if (action === 'library') {
-      $('search').focus();
-    }
+    if (action === 'send') await sendAndSay(context && context.canvasId, context && context.cards);
   });
 
   function summary(asset) {

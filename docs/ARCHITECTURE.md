@@ -17,9 +17,9 @@ folder) runs at once and reloads on each save.
 | Models (`schemas/services`), a provider with a catalog reader, uploads and downloads | The Model menu of the toolshelf and of every generator card, and its *Browse models…* | None: Unreal Canvas's own Scenario provider signs in and reads Scenario's catalog |
 | A sign-in (`schemas/auth`, OAuth authorization code with PKCE, public client) | A row in *Settings ▸ Providers* with *Sign in* | *Scenario panel*, the sign-in the panel reads with; no API key |
 | Panels: sandboxed HTML pages | A button on a rail, the bottom dock, floating or full window | The Scenario panel |
-| Commands in menus | Top bar, *Insert*, the empty canvas's and a card's right-click menus, the Viewer's toolbar | *Open Scenario*, *Send to Scenario*, *Add from Scenario library* |
+| Commands in menus | Top bar, *Insert*, the empty canvas's and a card's right-click menus, the Viewer's toolbar | *Open Scenario*, *Send to Scenario* |
 | Tools for agents (Python, or answered by a panel) | Every agent: the in-app assistant, Claude Code or Codex through the app, MCP clients | Library search, add to canvas, send to Scenario, credits |
-| Skills and help pages | The Toolbox, and the assistant's `search_help` | How to pick a Scenario model and use the library |
+| Skills and help pages | The Toolbox, and the assistant's `search_help` | How to pick a Scenario model, find the library and send cards to Scenario |
 | Settings | A page of the extension's own in Settings | Not needed yet |
 | Media tools, viewers, overlays, external editors | The Viewer and a card's *Edit ▸ Send to* | None: they run code, which rules out a default install |
 | Card types (code that runs in the app) | The *Insert* menu, graphs, the Inspector | None: app code would rule out a default install (see Distribution) |
@@ -78,10 +78,9 @@ take the built-in's place and leave none of its models runnable.
 2. **The panel** reads with *Scenario panel*, the extension's own sign-in
    (`schemas/auth/account.json`, same client): `networking.readsWithSignIn`
    names it, and `unrealcanvas.net.fetch({ url, auth })` sends a GET with the
-   token the page never sees. Teams, projects, credits and the library need
-   nothing more. An extension can only read with a sign-in it brings, so the
+   token the page never sees. Teams, projects and credits need nothing more. An extension can only read with a sign-in it brings, so the
    panel cannot use *Scenario account*.
-   - Writes (*Send to Scenario*, text search) are not reads, so for those the
+   - Writes (*Send to Scenario*, an agent's text search) are not reads, so for those the
      panel still signs in on its own, with the OAuth device code flow. It keeps
      that session in memory only, as Epic asks of extensions.
    - Signed out of *Scenario panel*, the panel signs in on its own for
@@ -95,7 +94,7 @@ take the built-in's place and leave none of its models runnable.
   in the extension's storage, for the next session: as `workspace`, and
   `projectId` on its own, the key a request file reads as
   `{{storage.projectId}}`.
-- The panel's library and *Send to Scenario* use the pick. Model runs don't:
+- *Send to Scenario* and the agent tools use the pick. Model runs don't:
   `{{storage.<key>}}` works only in the extension's own request files, and
   Unreal Canvas's Scenario models don't read it, so they run in the user's
   default team and project. Open with Epic, below.
@@ -105,16 +104,18 @@ would rule out a default install.
 
 ### The panel
 
-- **Library**:
-  - the assets of the team and project picked at the top of the panel, newest first;
-  - search (`/search/assets`) and kind filters;
-  - thumbnails downloaded through the app.
-- **Add to canvas**: downloads the files and imports them into the app's library, which places them on the canvas as cards in one undo step.
+It shows only what Unreal Canvas lacks: *Library*, location *Scenario*, already
+lists the Scenario library and the credits left.
+
+- **Team and project**: the pick at its top (see above).
 - **Send to Scenario**:
-  - available from a card's right-click menu, a selection, the Viewer's toolbar, or the panel;
-  - reads the card's result (`unrealcanvas.canvas.file`) and uploads it.
-- **Credits**: computed from `/v1/teams/{id}/limits`, the way billing counts them. Pressing the number opens Scenario's plans page.
-- **Agent tools**: `search-library`, `add-to-canvas`, `send-to-scenario` and `credits` answer from the panel, even hidden. None of them spends.
+  - available from a card's right-click menu (*More*), a selection, the Viewer's toolbar, or the panel;
+  - reads the card's result (`unrealcanvas.canvas.file`) and uploads it to the picked project.
+- **Agent tools**, answered from the panel, even hidden. None of them spends:
+  - `search-library`: the library of the picked project, or a text search (`/search/assets`);
+  - `add-to-canvas`: downloads the files and imports them into the app's library, which places them on the canvas as cards in one undo step;
+  - `send-to-scenario`;
+  - `credits`: computed from `/v1/teams/{id}/limits`, the way billing counts them.
 
 `scenario.js` holds the sign-in, the API calls and the rules, with the app's
 services injected, so Node tests them without a browser.

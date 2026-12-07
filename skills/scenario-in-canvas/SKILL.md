@@ -15,7 +15,7 @@ The user's request decides what to make, which assets to bring and what to send.
 ## Inspect-first prerequisites
 Read the Scenario help page first (`search_help` "Scenario"). Check what the user already has before making anything new:
 - the `credits` tool gives the credits left;
-- `search-library` finds assets they made before;
+- `search-library` finds assets they made before (the user sees the same library in *Library*, location *Scenario*);
 - `list_models` lists the Scenario models already in the Model menu. Every other public Scenario model is in the Model menu's *Browse models…*, which the user adds with one pick.
 
 If a tool answers that the user is signed out, tell them where to sign in:
@@ -37,4 +37,4 @@ Searching, adding to the canvas, sending to Scenario and reading credits cost no
 After `add-to-canvas`, the answer lists the new card ids: check they are on the canvas. After a run, check the card holds a result and no error. After `send-to-scenario`, report the new asset ids. Report a refusal as Scenario's own message (credits, access, a model Scenario does not have).
 
 ## Handoff and recovery
-A signed-out answer: ask the user to sign in, then try again. A run that fails with "no such endpoint": that Scenario environment does not have the model, so suggest another one in the same list. Running out of credits: tell the user; the credits button in the Scenario panel opens Scenario's plans page.
+A signed-out answer: ask the user to sign in, then try again. A run that fails with "no such endpoint": that Scenario environment does not have the model, so suggest another one in the same list. Running out of credits: tell the user; *Get more credits* in the Scenario panel's ⋯ menu opens Scenario's plans page.

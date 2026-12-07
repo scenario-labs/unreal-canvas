@@ -271,25 +271,21 @@ test("credits left count the plan, one-shot packs and overage the way billing do
   assert.equal(S.remainingCredits({ limits: { creativeUnits: 1000 }, values: { creativeUnits: 1200 }, oneShotCreativeUnits: [{ remaining: 300 }] }), 300);
   assert.equal(S.remainingCredits({ limits: { creativeUnits: 100 }, values: { creativeUnits: 500 }, oneShotCreativeUnits: [] }), 0);
   assert.equal(S.remainingCredits({}), 0);
-  assert.equal(S.formatCredits(12345.678), "12,345.68");
 });
 
-test("assets get a kind, a title, a thumbnail and a file name", () => {
+test("assets get a kind, a title and a file name", () => {
   const image = { id: "asset_a", kind: "image", url: "https://cdn.example.com/a", metadata: { prompt: "a stone castle on a hill, golden hour" } };
   assert.equal(S.assetKind(image), "image");
   assert.equal(S.assetTitle(image), "a stone castle on a hill, golden hour");
-  assert.equal(S.thumbnailUrl(image), "https://cdn.example.com/a");
   assert.equal(S.fileNameFor(image, "image/png"), "a-stone-castle-on-a-hill-golden-hour.png");
 
   const mesh = { id: "asset_m", mimeType: "model/gltf-binary", name: "Crate", thumbnail: { url: "https://cdn.example.com/t" } };
   assert.equal(S.assetKind(mesh), "3d");
-  assert.equal(S.thumbnailUrl(mesh), "https://cdn.example.com/t");
   assert.equal(S.fileNameFor(mesh), "Crate.glb");
 
   const sound = { id: "asset_s", kind: "audio", metadata: { prompt: "asset_prompttext" } };
   assert.equal(S.assetTitle(sound), "Scenario sound", "a prompt kept as an asset id is no title, and neither is the id");
   assert.equal(S.fileNameFor({ id: "asset_x", kind: "image" }, "image/png"), "Scenario-image.png");
-  assert.equal(S.thumbnailUrl(sound), "");
   assert.equal(S.contentTypeFor("door.wav"), "audio/wav");
   assert.equal(S.contentTypeFor("scan.xyz", "application/x-test"), "application/x-test");
 });

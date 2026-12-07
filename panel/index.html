@@ -11,7 +11,6 @@
 <header id="top">
   <div class="brand"><img src="../icon.svg" alt=""><span>Scenario</span></div>
   <div id="account" hidden>
-    <button id="credits" type="button" class="chip" title="Credits left this period. Opens Scenario's plans page.">… CU</button>
     <button id="menu-button" type="button" class="chip icon" aria-haspopup="true" aria-expanded="false" title="Account">⋯</button>
   </div>
 </header>
@@ -20,7 +19,7 @@
   <label>Project <select id="project"></select></label>
 </div>
 <div id="panel-sign-in" class="note" hidden>
-  <span>Sending cards to Scenario and searching by text need this panel to sign in too.</span>
+  <span>Sending cards to Scenario needs this panel to sign in too.</span>
   <button id="sign-in-panel" type="button" class="link">Sign in</button>
 </div>
 <div id="menu" class="menu" hidden>
@@ -31,7 +30,7 @@
 
 <section id="signed-out" hidden>
   <h1>Sign in to Scenario</h1>
-  <p class="muted">Browse your Scenario library, bring assets onto the canvas, send cards back to Scenario and see your credits.</p>
+  <p class="muted">Pick the Scenario team and project to work in, and send cards to your Scenario library.</p>
   <button id="sign-in" type="button" class="primary">Sign in</button>
   <div id="code-box" hidden>
     <p>Enter this code on the Scenario page that opens in your browser:</p>
@@ -40,29 +39,13 @@
     <button id="open-page" type="button" class="secondary">Open the sign-in page again</button>
     <button id="cancel" type="button" class="link">Cancel</button>
   </div>
-  <p class="muted small">Or press <i>Sign in</i> on <b>Scenario panel</b> in <b>Settings ▸ Providers</b>: this panel then shows your library and credits without signing in here. Scenario's models use <b>Scenario account</b>, in the same place.</p>
+  <p class="muted small">Or press <i>Sign in</i> on <b>Scenario panel</b> in <b>Settings ▸ Providers</b>: this panel then lists your teams and projects without signing in here. Scenario's models use <b>Scenario account</b>, in the same place.</p>
 </section>
 
 <section id="signed-in" hidden>
-  <div id="library">
-    <form id="search-form" autocomplete="off">
-      <input id="search" type="search" placeholder="Search your Scenario library">
-    </form>
-    <div id="kinds" class="kinds">
-      <button type="button" data-kind="" class="on">All</button>
-      <button type="button" data-kind="image">Images</button>
-      <button type="button" data-kind="video">Video</button>
-      <button type="button" data-kind="3d">3D</button>
-      <button type="button" data-kind="audio">Audio</button>
-    </div>
-    <div id="grid" class="grid"></div>
-    <button id="more" type="button" class="secondary" hidden>Show more</button>
-    <div id="empty" class="muted" hidden>Nothing here yet.</div>
-    <footer class="actions">
-      <button id="add" type="button" class="primary" disabled>Add to canvas</button>
-      <button id="send" type="button" class="secondary" title="Upload the cards selected on the canvas to your Scenario library">Send selection to Scenario</button>
-    </footer>
-  </div>
+  <p class="muted"><b>Send to Scenario</b> puts cards in the project above: on a card's right-click menu (<b>More</b>), on a selection, in the viewer, or with the button below.</p>
+  <button id="send" type="button" class="primary" title="Upload the cards selected on the canvas to your Scenario library">Send selection to Scenario</button>
+  <p class="muted small">Your Scenario library and credits are in <b>Library</b> (left rail), location <b>Scenario</b>.</p>
 </section>
 
 <div id="status" role="status"></div>

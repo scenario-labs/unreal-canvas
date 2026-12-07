@@ -1,14 +1,19 @@
 # Scenario for Unreal Canvas
 
-Your Scenario team and project, credits and library in Unreal Canvas, the
-canvas Epic ships with Unreal Engine 5.9: add your Scenario assets to the
-canvas, send cards to Scenario, and let agents do both. It needs Unreal Canvas
-1.2.0 or later.
+What Unreal Canvas, the canvas Epic ships with Unreal Engine 5.9, does not do
+with Scenario yet: pick the Scenario team and project to work in, send cards
+to your Scenario library, and let agents reach that library. It needs Unreal
+Canvas 1.2.0 or later.
 
-Scenario's models come with Unreal Canvas: in *Settings ▸ Providers*, *Add
-provider ▸ Scenario* signs in with your Scenario account, and *Browse models…*
-in any Model menu lists Scenario's whole catalog. The extension adds no model
-and leaves that provider as Epic ships it.
+Scenario itself comes with Unreal Canvas: in *Settings ▸ Providers*, *Add
+provider ▸ Scenario* signs in with your Scenario account, *Browse models…* in
+any Model menu lists Scenario's whole catalog, and *Library*, location
+*Scenario*, shows your Scenario library and credits. The extension adds no
+model and leaves all of that as Epic ships it.
+
+It is also a working example of a codeless extension: no app code, only Unreal
+Canvas's own building blocks (a sign-in profile, a panel page, commands in the
+app's menus, agent tools, a skill and a help page).
 
 ## Install
 
@@ -24,31 +29,24 @@ install [Git](https://git-scm.com/downloads) first if you don't have it.
 4. In *Settings ▸ Providers*, press *Sign in* on *Scenario panel* (under
    *Other connections*). Your browser opens Scenario's sign-in page. There is
    no API key to paste.
-5. Open the Scenario panel from the left rail and pick your team and project
-   at its top. Sending cards to Scenario asks the panel to sign in too.
+5. Open the Scenario panel from the left rail and pick your team and project.
+   Sending cards to Scenario asks the panel to sign in too.
 
 *Check for updates* in *Settings ▸ Extensions* finds newer releases.
 
 ## What it adds
 
 - **The Scenario panel** (left rail, and a button in the top bar):
-  - the Scenario team and project to work in, at the top of the panel, kept
-    for your next sessions. The panel's library and *Send to Scenario* use
-    them. Model runs don't yet: Unreal Canvas's Scenario models run in your
-    default Scenario team, in its default project
-    ([docs/ARCHITECTURE.md](docs/ARCHITECTURE.md));
-  - your Scenario library, searchable by text and kind; *Add to canvas*
-    brings assets in as cards;
-  - *Send to Scenario* on a card's right-click menu, on a selection and in
-    the Viewer;
-  - the credits left, with a link to Scenario's plans.
+  - the Scenario team and project to work in, kept for your next sessions.
+    *Send to Scenario* and the agent tools use them. Model runs don't yet:
+    Unreal Canvas's Scenario models run in your default Scenario team, in its
+    default project ([docs/ARCHITECTURE.md](docs/ARCHITECTURE.md));
+  - *Send to Scenario*, also on a card's right-click menu (*More*), on a
+    selection and in the Viewer.
 - **Tools for agents**: `search-library`, `add-to-canvas`,
   `send-to-scenario` and `credits`. The in-app assistant, Claude Code, Codex
   and MCP clients can reach your Scenario library through them. None of them
   spends credits.
-
-The extension runs no app code: a panel page, commands, agent tools, a skill
-and a help page.
 
 ## Files
 
